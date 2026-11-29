@@ -73,6 +73,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     // Views
     lateinit var timeline: TimelineView
+    private lateinit var scroll: ScrollView
     private lateinit var projectName: TextView
     private lateinit var timeText: TextView
     private lateinit var barText: TextView
@@ -120,6 +121,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             loaded ?: Studio.store.create(newProjectName())
         }
         openProject(p, force = true)
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) runDemo(intent.getStringExtra("shot") ?: "main")
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
@@ -177,6 +179,25 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     fun newProjectName(): String =
         getString(R.string.new_project_name, SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date()))
+
+    /** Debug builds only: opens a synthesized demo song and a given screen, for the README screenshots. */
+    private fun runDemo(shot: String) {
+        val existing = Studio.store.list().firstOrNull { it.name == "Rainy Tuesday" }
+        val p = if (existing != null) Studio.store.open(existing.id) else DemoSong.create(Studio.store)
+        openProject(p)
+        engine.locate((p.barFrames * 6.25).toLong())
+        handler.postDelayed({
+            val bottom = scroll.getChildAt(0).height
+            when (shot) {
+                "mixer" -> scroll.scrollTo(0, bottom)
+                "eq" -> { setEqPage(true); scroll.scrollTo(0, bottom) }
+                "fx" -> Dialogs.effects(this)
+                "export" -> Dialogs.export(this)
+                "projects" -> Dialogs.projects(this)
+                "track" -> Dialogs.trackMenu(this, 3)
+            }
+        }, 1500)
+    }
 
     /** Switches the UI and the engine to [p]. [after] runs once the engine has let go of the old project. */
     fun openProject(p: Project, force: Boolean = false, after: (() -> Unit)? = null) {
@@ -262,7 +283,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)))
 
         // --- Scrolling desk ---
-        val scroll = ScrollView(this)
+        scroll = ScrollView(this)
         scroll.isFillViewport = true
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
