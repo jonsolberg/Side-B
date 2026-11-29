@@ -186,6 +186,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val p = if (existing != null) Studio.store.open(existing.id) else DemoSong.create(Studio.store)
         openProject(p)
         engine.locate((p.barFrames * 6.25).toLong())
+        if (shot == "main" || shot == "mixer" || shot == "eq") handler.postDelayed({ engine.play() }, 800)
         handler.postDelayed({
             val bottom = scroll.getChildAt(0).height
             when (shot) {
@@ -196,7 +197,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "projects" -> Dialogs.projects(this)
                 "track" -> Dialogs.trackMenu(this, 3)
             }
-        }, 1500)
+        }, 2500)
     }
 
     /** Switches the UI and the engine to [p]. [after] runs once the engine has let go of the old project. */
