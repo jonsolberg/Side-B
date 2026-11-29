@@ -356,10 +356,23 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val locRow = LinearLayout(this)
         locRow.setPadding(0, dpi(4f), 0, dpi(4f))
         val setIn = PillButton(this, getString(R.string.b_in), Pal.ACCENT, 11f)
-        setIn.setOnClickListener { project?.let { p -> p.locIn = minOf(engine.position, p.locOut - AudioEngine.SR / 10).coerceAtLeast(0); onLocatorsChanged() } }
+        // Setting IN past OUT (or OUT before IN) pushes the other marker one bar away instead of refusing.
+        setIn.setOnClickListener {
+            project?.let { p ->
+                p.locIn = engine.position.coerceAtLeast(0)
+                if (p.locOut <= p.locIn) p.locOut = p.locIn + p.barFrames.toLong()
+                onLocatorsChanged()
+            }
+        }
         setIn.setOnLongClickListener { project?.let { engine.locate(it.locIn) }; true }
         val setOut = PillButton(this, getString(R.string.b_out), Pal.ACCENT, 11f)
-        setOut.setOnClickListener { project?.let { p -> p.locOut = maxOf(engine.position, p.locIn + AudioEngine.SR / 10); onLocatorsChanged() } }
+        setOut.setOnClickListener {
+            project?.let { p ->
+                p.locOut = engine.position.coerceAtLeast(AudioEngine.SR / 10L)
+                if (p.locIn >= p.locOut) p.locIn = (p.locOut - p.barFrames.toLong()).coerceAtLeast(0)
+                onLocatorsChanged()
+            }
+        }
         setOut.setOnLongClickListener { project?.let { engine.locate(it.locOut) }; true }
         loopBtn = PillButton(this, getString(R.string.b_loop), Pal.ACCENT, 11f)
         loopBtn.setOnClickListener { project?.let { it.loop = !it.loop; refreshAll(); saveSoon() } }

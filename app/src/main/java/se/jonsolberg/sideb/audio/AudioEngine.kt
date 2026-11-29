@@ -185,8 +185,15 @@ class AudioEngine(private val ctx: Context) : InputSource {
         notifyTransport()
     }
 
+    /** With LOOP on, playing from OUT or later starts at IN, so only the loop plays. */
+    private fun toLoopStart(p: Project) {
+        if (p.loop && p.locOut > p.locIn && position >= p.locOut) position = p.locIn
+    }
+
     fun play() = post {
-        if (!busy && !playing && project != null) {
+        val p = project
+        if (!busy && !playing && p != null) {
+            toLoopStart(p)
             playing = true
             wrapped = false
             notifyTransport()
@@ -196,7 +203,8 @@ class AudioEngine(private val ctx: Context) : InputSource {
     fun stop() = post { stopInternal() }
 
     fun togglePlay() = post {
-        if (playing) stopInternal() else if (!busy && project != null) { playing = true; wrapped = false; notifyTransport() }
+        val p = project
+        if (playing) stopInternal() else if (!busy && p != null) { toLoopStart(p); playing = true; wrapped = false; notifyTransport() }
     }
 
     fun record() = post { cmdRecord() }
@@ -343,6 +351,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         take = e
         takeLatency = latencyFrames
         wrapped = false
+        if (!playing) toLoopStart(p)
         recStart = position
         if (!playing) {
             if (!p.punch && p.countInBars > 0) position -= (p.barFrames * p.countInBars).roundToLong()
@@ -422,6 +431,8 @@ class AudioEngine(private val ctx: Context) : InputSource {
         while (done < BLOCK) {
             var n = BLOCK - done
             val loopOn = playing && p.loop && p.locOut > p.locIn
+            // LOOP switched on while playing past OUT: jump back to IN.
+            if (loopOn && position >= p.locOut) { position = p.locIn; wrapped = true }
             if (loopOn && position < p.locOut) {
                 val toEnd = p.locOut - position
                 if (toEnd < n) n = toEnd.toInt()
