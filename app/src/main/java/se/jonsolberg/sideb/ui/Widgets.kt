@@ -64,6 +64,11 @@ object Pal {
         }
     }
 
+    fun isDark(c: Int): Boolean {
+        val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+        return 0.299 * r + 0.587 * g + 0.114 * b < 140
+    }
+
     fun withAlpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).roundToInt().coerceIn(0, 255) shl 24)
 }
 
@@ -369,7 +374,7 @@ class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, 
         val tw = t.measureText(text)
         if (tw > maxW && maxW > 0) t.textSize = t.textSize * maxW / tw
         t.color = when {
-            lit -> Pal.INK
+            lit -> if (Pal.isDark(onColor)) 0xFFFFFFFF.toInt() else Pal.INK
             dimmed -> Pal.withAlpha(Pal.DIM, 0.5f)
             else -> Pal.TEXT
         }
