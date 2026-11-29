@@ -33,23 +33,28 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <ol class="toc">
 <li><a href="#start">Quick start</a></li>
 <li><a href="#screen">The screen</a></li>
-<li><a href="#inputs">Inputs: USB-C and microphone</a></li>
+<li><a href="#inputs">Inputs, levels and the tuner</a></li>
 <li><a href="#record">Recording and overdubbing</a></li>
-<li><a href="#punch">Punch in, loop and locators</a></li>
+<li><a href="#punch">Punch in, loop, locators and markers</a></li>
 <li><a href="#latency">Latency compensation</a></li>
 <li><a href="#mix">The mixer</a></li>
 <li><a href="#fx">Reverb and delay</a></li>
-<li><a href="#edit">Undo, bounce, import and clear</a></li>
+<li><a href="#auto">Automation</a></li>
+<li><a href="#cue">The cue mix</a></li>
+<li><a href="#takes">Takes</a></li>
+<li><a href="#edit">Undo, editing, bounce and import</a></li>
+<li><a href="#vari">Varispeed</a></li>
+<li><a href="#pedal">Foot switch and MIDI</a></li>
 <li><a href="#export">Export and sharing</a></li>
 <li><a href="#projects">Projects and backups</a></li>
-<li><a href="#settings">Tempo, metronome and settings</a></li>
+<li><a href="#settings">Settings</a></li>
 <li><a href="#tips">Tips and troubleshooting</a></li>
 </ol>
 
 <h2 id="start">1. Quick start</h2>
 <ol>
 <li>Connect your pedalboard or audio interface with a USB-C OTG adapter – or just use the phone's microphone.</li>
-<li>Tap the <span class="k">●</span> button at the start of a lane on the tape (or <span class="k">R</span> on a channel strip) to arm that track. It blinks red.</li>
+<li>Tap the round <span class="k">●</span> button at the start of a lane on the tape (or <span class="k">R</span> on a channel strip) to arm that track. It blinks red.</li>
 <li>Press the red <span class="k">●</span> record key. You get a one-bar count-in with the metronome, then Side B records.</li>
 <li>Press <span class="k">■</span> to stop, <span class="k">⏮</span> to go back to the start and <span class="k">▶</span> to listen.</li>
 <li>Arm another track and record the next part while you hear the first. That's overdubbing.</li>
@@ -60,115 +65,156 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <table>
 <tr><td>Top bar</td><td>The project name (tap it for your projects), undo, redo, export and the ⋮ menu.</td></tr>
 <tr><td>Counter</td><td><span class="lcd">00:14.337</span> shows minutes, seconds and milliseconds, with bar and beat below and what the machine is doing (PLAY, REC, COUNT-IN, REC READY).</td></tr>
-<tr><td>Tempo / input</td><td>Tap the tempo button for tempo and metre. The input button shows what you record from (MIC, USB · 2 IN …) and opens the settings.</td></tr>
-<tr><td>The tape</td><td>Four lanes with the recorded waveforms, a ruler with bar numbers and the playhead. Tap to move the playhead, drag sideways to scroll, pinch to zoom. The round button at the start of each lane arms the track. Long-press a lane for the track menu.</td></tr>
-<tr><td>Locator row</td><td><span class="k">IN</span> <span class="k">OUT</span> set the locators at the playhead (long-press to jump to them), <span class="k">LOOP</span>, <span class="k">PUNCH</span> and <span class="k">CLICK</span> (off, while recording, always).</td></tr>
-<tr><td>Mixer</td><td>Four channel strips and the master. <span class="k">MIX</span> and <span class="k">EQ</span> switch what the knobs do.</td></tr>
-<tr><td>Transport</td><td><span class="k">⏮</span> to the start, <span class="k">⏪</span> <span class="k">⏩</span> one bar back or forward, <span class="k">■</span> stop, <span class="k">▶</span> play/stop, <span class="k">●</span> record.</td></tr>
+<tr><td>Speed wheel</td><td>Varispeed. Drag it to play faster or slower, double-tap for normal speed, tap once for exact settings (section 13).</td></tr>
+<tr><td>Tempo, tuner, input</td><td>Tempo and metre; the tuner; and the input you record from (MIC, USB · 2 IN …), which opens the settings.</td></tr>
+<tr><td>The tape</td><td>Four lanes with the recorded waveforms, a ruler with bar numbers, markers and the IN/OUT flags, and the playhead. Tap to move the playhead, drag sideways to scroll, pinch to zoom. The round button at the start of each lane arms the track. Long-press a lane for the track menu.</td></tr>
+<tr><td>Locator row</td><td><span class="k">IN</span> <span class="k">OUT</span> set the locators (long-press to jump to them), <span class="k">LOOP</span>, <span class="k">PUNCH</span>, <span class="k">CLICK</span> (off, while recording, always) and <span class="k">MARK</span> (add a marker; long-press for the list).</td></tr>
+<tr><td>Mixer</td><td>Four channel strips and the master. <span class="k">MIX</span> and <span class="k">EQ</span> switch what the knobs do. Tap a track name (the box with ▾) for its menu.</td></tr>
+<tr><td>Transport</td><td><span class="k">⏮</span> to the start, <span class="k">⏪</span> <span class="k">⏩</span> one bar back or forward (long-press: previous or next marker), <span class="k">■</span> stop, <span class="k">▶</span> play/stop, <span class="k">●</span> record.</td></tr>
 </table>
 <div class="tip">Turn a knob by dragging sideways, or touch and hold it for a moment (you feel a small tick) and drag up or down. Move a fader by grabbing its cap, or touch and hold anywhere on it. A quick swipe up or down always scrolls the screen, wherever you start it. Double-tap any knob or fader to reset it.</div>
 
-<h2 id="inputs">3. Inputs: USB-C and microphone</h2>
+<h2 id="inputs">3. Inputs, levels and the tuner</h2>
 <h3>Pedalboards and interfaces</h3>
 <p>Side B works with USB audio class devices – most audio interfaces and modellers with a USB port, like the Line 6 HX Stomp. Connect them with a USB-C OTG adapter (or a USB-C cable for devices with USB-C). Most phones need no driver.</p>
-<p>In <em>Settings → Input</em>:</p>
-<ul>
-<li><b>Automatic</b> uses USB audio whenever it's connected, otherwise the phone.</li>
-<li><b>Phone microphone</b> always uses the built-in mic – handy for vocals and acoustic instruments, even with an interface plugged in.</li>
-<li><b>USB audio</b> uses the USB device and falls back to the phone if it isn't there.</li>
-</ul>
-<p>The input opens when a track is armed. If the device has more than two channels, Side B asks Android for all of them (up to eight).</p>
-<h3>Input channel per track</h3>
-<p>The <span class="k">IN 1</span> button at the top of each strip picks what that track records: input 1, input 2, … or <span class="k">IN 1+2</span>, a mono sum of the first two. Arm two tracks with different inputs to record two sources at once – for example guitar on input 1 and a mic on input 2.</p>
+<p>In <em>Settings → Input</em>: <b>Automatic</b> uses USB audio whenever it's connected, otherwise the phone; <b>Phone microphone</b> always uses the built-in mic; <b>USB audio</b> uses the USB device and falls back to the phone if it isn't there.</p>
+<p>The input opens when a track is armed (or the tuner is open). If the device has more than two channels, Side B asks Android for all of them (up to eight).</p>
+<h3>Input channel and level per track</h3>
+<p>The <span class="k">IN 1</span> button at the top of each strip picks what that track records: input 1, input 2, … or <span class="k">IN 1+2</span>, a mono sum of the first two. Arm two tracks with different inputs to record two sources at once.</p>
+<p>The same dialog has the <b>input level (trim)</b>, −24 to +24 dB. Armed tracks show their input level on their meter – aim for peaks in the yellow.</p>
 <h3>Monitoring</h3>
-<p><span class="k">MON</span> lets you hear the input through the phone while the track is armed. Leave it off if you already hear yourself through your amp or the device's own outputs. With the phone microphone, use headphones – the speaker would feed back into the mic.</p>
+<p><span class="k">MON</span> lets you hear the input through the phone while the track is armed. Leave it off if you already hear yourself through your amp or the device's own outputs. With the phone microphone, use headphones.</p>
+<h3>Tuner</h3>
+<p>Tap <span class="k">TUNER</span> by the counter (or <em>⋮ → Tuner</em>). Play one string at a time; the note, the frequency and how many cents you are off are shown, and the needle turns green when you're in tune (A = 440 Hz). Pick the input your instrument comes in on.</p>
 
 <h2 id="record">4. Recording and overdubbing</h2>
 <ul>
-<li><b>Arm</b> a track with its round lane button, its <span class="k">R</span> button or the track menu. Armed tracks blink; their meters show the input level so you can set your levels before recording.</li>
-<li><b>Record from stopped:</b> press <span class="k">●</span>. You get the count-in (Settings), then recording starts where the playhead was.</li>
+<li><b>Arm</b> a track with its round lane button, its <span class="k">R</span> button or the track menu.</li>
+<li><b>Record from stopped:</b> press <span class="k">●</span>. You get the count-in, then recording starts where the playhead was.</li>
 <li><b>Drop in while playing:</b> press <span class="k">●</span> while the tape plays and recording starts right there. Press <span class="k">●</span> again to drop out and keep playing.</li>
-<li>Recording <b>replaces</b> what was on the track, like tape. Undo brings the old take back.</li>
-<li>While a track records, its old audio is muted (except outside the punch range), so you only hear the other tracks and – with MON – yourself.</li>
-<li>Each track holds up to 30 minutes, recorded at 48 kHz in 32-bit float, and is saved to the phone as you go.</li>
+<li>Recording <b>replaces</b> what was on the track, like tape – with a short crossfade at the start and end of each drop-in so there are no clicks. Undo brings the old take back, or use takes (section 11) to keep several.</li>
+<li>While a track records, its old audio is muted (except outside the punch range), so you hear the other tracks and – with MON – yourself.</li>
+<li>Each track holds up to 30 minutes at 48 kHz, 32-bit float, saved to the phone as you go.</li>
+<li><b>Screen off or another app:</b> recording and playback carry on in the background, with a notification that has a Stop button. When you stop, Side B lets go of the audio.</li>
 </ul>
 
-<h2 id="punch">5. Punch in, loop and locators</h2>
-<p>The two locators, IN and OUT, are the flags on the ruler. Drag them, or set them at the playhead with the <span class="k">IN</span> and <span class="k">OUT</span> buttons. Dragging is free, so you can fine-tune them exactly – you feel a small tick each time a flag passes a bar line. <b>Double-tap a flag</b> to snap it to the nearest bar. Tap the ruler to jump the playhead to the nearest bar.</p>
+<h2 id="punch">5. Punch in, loop, locators and markers</h2>
+<p>The two locators, IN and OUT, are the flags on the ruler. Drag them freely to place them exactly – you feel a small tick each time a flag passes a bar line. <b>Double-tap a flag</b> to snap it to the nearest bar. The <span class="k">IN</span> and <span class="k">OUT</span> buttons put them at the playhead. Tap the ruler to jump to the nearest bar.</p>
 <ul>
-<li><b>LOOP</b> plays the range between IN and OUT over and over. Great for practising a part. If the playhead is at OUT or later when you press play, playback starts at IN; if it's before IN, you get that bit once as a run-up and then the loop.</li>
-<li><b>PUNCH</b> limits recording to the range. Start a bit before IN and press record; the counter says <span class="lcd">REC READY</span> until the tape reaches IN, records until OUT, and you hear the old take outside the range. Perfect for fixing one line.</li>
+<li><b>LOOP</b> plays the range between IN and OUT over and over. If the playhead is at OUT or later when you press play, playback starts at IN; if it's before IN, you get that bit once as a run-up.</li>
+<li><b>PUNCH</b> limits recording to the range. Start a bit before IN and press record; the counter says <span class="lcd">REC READY</span> until IN, records until OUT, and you hear the old take outside the range.</li>
 <li>LOOP and PUNCH together let you take several passes at a part – each pass replaces the previous one, and undo goes back to before the first.</li>
 </ul>
+<h3>Markers</h3>
+<p><span class="k">MARK</span> puts a marker at the playhead (Verse, Chorus …). Markers show as blue diamonds on the ruler. <b>Tap a marker</b> for a quick menu: go to, rename, move here, snap to the nearest bar, delete – or <b>drag it</b> to move it. Long-press <span class="k">⏪</span> or <span class="k">⏩</span> to jump to the previous or next marker (or locator). Long-press MARK for the list.</p>
 
 <h2 id="latency">6. Latency compensation</h2>
 <p>When you overdub, what you hear has already been on its way for some milliseconds, and so has what you play. Side B moves every new take back by that round-trip time so it lines up with the other tracks.</p>
 <ul>
 <li><b>Automatic</b> (default) estimates it from Android's audio timestamps.</li>
-<li><b>Measure latency</b> plays eight clicks and listens for them. With the phone, turn the volume up. With USB, connect the device's output to its input (or put a mic in front of the speaker). The result is used from then on.</li>
-<li>You can also set it by hand with the slider: if new takes land late, increase it; if they land early, decrease it.</li>
+<li><b>Measure latency</b> plays eight clicks and listens for them. With the phone, turn the volume up. With USB, connect the device's output to its input. The result is used from then on.</li>
+<li>You can also set it by hand: if new takes land late, increase it; if they land early, decrease it.</li>
 </ul>
 
 <h2 id="mix">7. The mixer</h2>
-<h3>Channel strips</h3>
 <table>
-<tr><td>MIX page</td><td><b>PAN</b> left/right, <b>REVERB</b> and <b>DELAY</b> send to the effects.</td></tr>
-<tr><td>EQ page</td><td><b>HIGH</b> (8 kHz shelf), <b>MID</b> with <b>MID FREQ</b> (200 Hz – 5 kHz) and <b>LOW</b> (100 Hz shelf), each ±12 dB. <b>LOW CUT</b> removes rumble below 80 Hz.</td></tr>
+<tr><td>MIX page</td><td><b>PAN</b>, <b>REVERB</b> and <b>DELAY</b> sends, and <b>CUE</b> – the track's level in the cue mix (section 10).</td></tr>
+<tr><td>EQ page</td><td><b>HIGH</b> (8 kHz shelf), <b>MID</b> with <b>MID FREQ</b> (200 Hz – 5 kHz), <b>LOW</b> (100 Hz shelf), each ±12 dB, <b>COMP</b> – a one-knob compressor (more = more even, with automatic make-up gain) – and <b>LOW CUT</b> (below 80 Hz).</td></tr>
 <tr><td>Fader</td><td>From silent (−∞) to +6 dB, with a gentle catch at 0 dB. The meter beside it shows the level after the fader.</td></tr>
 <tr><td>R M S MON</td><td>Record arm, mute, solo and input monitoring.</td></tr>
+<tr><td>AUTO</td><td>Automation: AUTO (off), READ or WRITE – see section 9.</td></tr>
 </table>
-<p>Tap a track's name for its menu: arm, rename, input, import, bounce and clear.</p>
-<h3>Master</h3>
-<p>The master strip has <b>FX…</b> (the effect settings), the reverb and delay returns, the delay feedback, the delay sync and the master fader with a stereo meter. The small box at the top of a meter lights red when something has clipped – tap <span class="k">CLIP</span> to clear it, and pull a fader down.</p>
+<p>The master strip has <b>FX…</b>, the reverb and delay returns, the delay feedback and sync, the master fader with a stereo meter, <b>LIMIT</b> – a limiter that keeps the mix from clipping and lets it be louder – and <b>CLIP</b> to clear the red clip lights.</p>
 
 <h2 id="fx">8. Reverb and delay</h2>
-<p>There is one reverb and one delay, shared by all tracks: each track sends as much as you like with its REVERB and DELAY knobs, and the returns on the master decide how loud the effects are. Open <em>⋮ → Reverb &amp; delay</em> or <b>FX…</b>.</p>
+<p>One reverb and one delay are shared by all tracks: each track sends with its REVERB and DELAY knobs, and the returns on the master decide how loud the effects are. Open <em>⋮ → Reverb &amp; delay</em> or <b>FX…</b>.</p>
 <ul>
-<li><b>Reverb:</b> size (small room to big hall), tone (dark to bright) and return level.</li>
-<li><b>Delay:</b> time in milliseconds or synced to the tempo (1/4, dotted 1/8, 1/8, 1/8 triplet, 1/16, 1/2), feedback (how many repeats), tone (dark, tape-like repeats to bright ones), ping-pong (repeats bounce between left and right) and return level. Changing the time while it plays bends the pitch like a tape echo.</li>
-</ul>
-<p>Effects are part of playback, exports and (if you want) bounces. The recorded tracks themselves stay dry.</p>
-
-<h2 id="edit">9. Undo, bounce, import and clear</h2>
-<ul>
-<li><b>Undo/redo</b> (top bar) covers the last take, bounce, import or clear.</li>
-<li><b>Bounce</b> (<em>⋮ → Bounce tracks</em> or a track's menu) is the classic ping-pong: mix some tracks – with their EQ, faders and pans, and optionally the effects – onto another track, to free up tracks for more parts. You can clear the sources afterwards. A centred track bounces at the same level.</li>
-<li><b>Import audio file</b> (track menu) puts a WAV, MP3, M4A, FLAC or OGG onto the track at the playhead – a backing track, a drum loop or an old idea. Stereo files are summed to mono.</li>
-<li><b>Clear track</b> (track menu) erases a track.</li>
+<li><b>Reverb:</b> size, tone and return level.</li>
+<li><b>Delay:</b> time in milliseconds or synced to the tempo (1/4, dotted 1/8, 1/8, 1/8 triplet, 1/16, 1/2), feedback, tone, ping-pong and return level.</li>
 </ul>
 
-<h2 id="export">10. Export and sharing</h2>
+<h2 id="auto">9. Automation</h2>
+<p>Automation records your fader, pan and mute moves over time and plays them back, so a mix can change during the song – the solo up, the verse guitar down.</p>
+<ul>
+<li>Set a track's <span class="k">AUTO</span> button to <b>WRITE</b> (red). Play, and move the fader or the PAN knob: while your finger is on it, the moves are recorded, replacing what was there; let go and the existing automation takes over again. Mute presses are recorded too.</li>
+<li>Set it to <b>READ</b> (green) to play the automation back without changing it. The fader and pan follow along, and the volume curve shows as a line on the track's lane.</li>
+<li><b>AUTO</b> (off) ignores the automation and uses the fader as it is.</li>
+<li>Track menu → <em>Clear automation</em> starts over. Automation is part of exports and bounces.</li>
+</ul>
+
+<h2 id="cue">10. The cue mix</h2>
+<p>The cue mix is what you hear while recording – often a different balance from the final mix: more click and bass, less of yourself, or the other way round.</p>
+<ul>
+<li>Each strip's <b>CUE</b> knob (MIX page) sets the track's level in the cue mix compared with the main mix: 100% is the same, less is quieter, more is louder.</li>
+<li>In <em>Settings → Cue mix</em> choose whether you hear the main mix or the cue mix. With a USB interface that has four outputs, you can send the main mix to outputs 1–2 (speakers) and the cue mix to outputs 3–4 (headphones).</li>
+<li>Exports always use the main mix.</li>
+</ul>
+
+<h2 id="takes">11. Takes</h2>
+<p>Each track can hold several takes – different versions of the same part – and you choose which one plays. Track menu → <em>Takes</em>:</p>
+<ul>
+<li>Pick a take to make it the one that plays and that new recordings go onto.</li>
+<li><b>New empty take</b> for a fresh attempt; <b>New take as a copy</b> when you only want to redo part of it and keep the rest.</li>
+<li>Delete a take you don't need. Takes are kept in the project; a .sideb backup carries each track's selected take.</li>
+</ul>
+
+<h2 id="edit">12. Undo, editing, bounce and import</h2>
+<ul>
+<li><b>Undo/redo</b> (top bar) goes back up to 25 steps: takes, bounces, imports, edits and clears.</li>
+<li><b>Editing</b> (track menu → <em>Edit (IN–OUT)</em>) works on the range between IN and OUT: copy, cut (copy and silence), paste at the playhead, silence, fade in or fade out. Copy the whole track to another track, or swap two tracks.</li>
+<li><b>Bounce</b> (<em>⋮ → Bounce tracks</em>) is the classic ping-pong: mix some tracks – with their EQ, faders, pans and automation, and optionally the effects – onto another track. You can clear the sources afterwards.</li>
+<li><b>Import audio file</b> (track menu) puts a WAV, MP3, M4A, FLAC or OGG onto the track at the playhead.</li>
+</ul>
+
+<h2 id="vari">13. Varispeed</h2>
+<p>Like the pitch control on a cassette portastudio: the whole tape plays faster or slower, and higher or lower, ±12%. Drag the speed wheel by the counter, double-tap it for normal speed, or tap it for a dialog with semitone steps.</p>
+<ul>
+<li>Practise a hard part slowed down, or tune the song to an instrument you can't retune.</li>
+<li>Record at a lower speed and the part comes back faster and higher at normal speed – the old tape trick for fast runs.</li>
+<li>The metronome follows the tape. Exports and bounces are always made at normal speed.</li>
+</ul>
+
+<h2 id="pedal">14. Foot switch and MIDI</h2>
+<p>Control Side B with your feet: any MIDI foot switch over USB or Bluetooth MIDI (it sends CC, notes or program changes) or a Bluetooth page-turner pedal that acts as a keyboard. It works with the screen off too.</p>
+<ul>
+<li><em>Settings → Foot switch and MIDI → Assign foot switch buttons</em>: tap an action (play/stop, record/punch, stop, return to start, undo, LOOP, PUNCH, add marker, previous/next marker) and press the button you want for it.</li>
+<li><b>MIDI start/stop</b> from another device can start and stop Side B.</li>
+<li><b>Send MIDI clock</b> sends clock, song position and start/stop to everything connected – a drum machine or looper then follows Side B's tempo and transport.</li>
+</ul>
+
+<h2 id="export">15. Export and sharing</h2>
 <p>Tap the export button in the top bar and choose:</p>
 <ul>
-<li><b>The mix</b> – stereo, as you hear it (including mute and solo), as WAV 16-bit, WAV 24-bit or M4A (AAC, small and easy to send). The reverb and delay tails are kept.</li>
-<li><b>Separate tracks</b> – one WAV per track that has audio. <em>As recorded</em> gives the dry mono takes, ready for a computer DAW; <em>with EQ, fader, pan and effects</em> gives stereo stems that add up to the mix.</li>
-<li><b>Project backup</b> – a .sideb file (see below).</li>
+<li><b>The mix</b> – stereo, as you hear it, as WAV 16-bit, WAV 24-bit or M4A. Options: <b>normalise</b> (loudest peak to −0.3 dB), <b>fade in</b> (1 s) and <b>fade out</b> at the end (3 s).</li>
+<li><b>Separate tracks</b> – one WAV per track: dry (as recorded) or with EQ, fader, pan, automation and effects.</li>
+<li><b>Project backup</b> – a .sideb file.</li>
 </ul>
-<p>Pick the whole song or the range between IN and OUT. <b>Save to…</b> writes the file(s) to a folder you choose; <b>Share…</b> sends them straight to another app, like mail, chat or cloud storage.</p>
+<p>Pick the whole song or the range between IN and OUT. <b>Save to…</b> writes the files to a folder; <b>Share…</b> sends them to another app.</p>
 
-<h2 id="projects">11. Projects and backups</h2>
-<p>Everything is saved automatically as you work. Tap the project name (or <em>⋮ → Projects</em>) to open another project. Long-press a project to rename, duplicate, back up or delete it. <em>New project</em> starts an empty one.</p>
+<h2 id="projects">16. Projects and backups</h2>
+<p>Everything is saved automatically. Tap the project name (or <em>⋮ → Projects</em>) to open another project; long-press a project to rename, duplicate, back up or delete it.</p>
 <p>A <b>.sideb backup</b> is a zip file with the project settings and one WAV per track. Use it to keep your ideas safe, move them to another phone (<em>Projects → Import…</em>) or take the tracks to a computer – just unzip it.</p>
 
-<h2 id="settings">12. Tempo, metronome and settings</h2>
+<h2 id="settings">17. Settings</h2>
 <ul>
-<li><b>Tempo and metre</b> (tempo button): 30–300 BPM and 1–12 beats per bar, or tap the tempo. The tempo sets the bar ruler, the metronome, the count-in and synced delay times – it doesn't change recorded audio.</li>
-<li><b>Metronome</b>: <span class="k">CLICK</span> cycles off / while recording / always. The click only goes to the speaker or headphones, never into recordings or exports. Set its volume in Settings.</li>
-<li><b>Count-in</b>: off, one or two bars before recording from stopped.</li>
-<li><b>Appearance</b>: automatic (follows the phone), dark or light.</li>
-<li><b>Language</b>: automatic (follows the phone), Svenska or English. On Android 13 and later this is the same setting as the app language in the phone's settings.</li>
-<li><b>Input</b> and <b>latency</b>: see sections 3 and 6.</li>
+<li><b>Appearance</b> and <b>language</b>: automatic (follows the phone), or your choice.</li>
+<li><b>Input</b> and <b>latency</b>: sections 3 and 6.</li>
+<li><b>Cue mix</b>: section 10. <b>Foot switch and MIDI</b>: section 14.</li>
+<li><b>Return to where playback started when you stop</b> – handy for several takes of the same part.</li>
+<li><b>Keep the screen on</b>: always while Side B is open, only while the tape runs, or never.</li>
+<li><b>Count-in</b>: off, one or two bars. <b>Metronome</b>: off, while recording or always, and its volume. The click never goes into recordings or exports.</li>
+<li><b>Tempo and metre</b> (the tempo button): 30–300 BPM, 1–12 beats per bar, or tap the tempo.</li>
 </ul>
 
-<h2 id="tips">13. Tips and troubleshooting</h2>
+<h2 id="tips">18. Tips and troubleshooting</h2>
 <ul>
-<li><b>No input level?</b> Arm a track – the input only opens then. Check that Side B may use the microphone (Android settings → Apps → Side B → Permissions), and that the input in Settings is what you expect.</li>
-<li><b>The USB device isn't found?</b> Try another OTG adapter or cable, make sure the device is class compliant (works without drivers on a computer) and that it is powered. Some devices need to be switched to "USB audio" mode.</li>
-<li><b>Overdubs land early or late?</b> Run <em>Measure latency</em> once for each setup (phone, interface, pedalboard).</li>
-<li><b>Clicks and dropouts?</b> Close other apps that use audio. Side B makes its buffer bigger by itself if the phone can't keep up.</li>
-<li><b>Recording stops when I leave the app.</b> That's on purpose – Android doesn't let apps record in the background without a notification. The screen stays on while Side B is open.</li>
+<li><b>No input level?</b> Arm a track – the input only opens then. Check that Side B may use the microphone, and the input in Settings.</li>
+<li><b>The USB device isn't found?</b> Try another OTG adapter or cable, make sure the device is class compliant and powered.</li>
+<li><b>Overdubs land early or late?</b> Run <em>Measure latency</em> once for each setup.</li>
+<li><b>Clicks and dropouts?</b> Close other apps that use audio. Side B makes its buffer bigger by itself if needed.</li>
+<li><b>No notification while recording in the background?</b> Allow notifications for Side B in Android's settings.</li>
 <li><b>Feedback with the mic?</b> Use headphones, or keep MON off.</li>
-<li>Recorded something good? Export a backup now and then – phones get lost.</li>
+<li>Recorded something good? Export a backup now and then.</li>
 </ul>
 
 <h2>About</h2>

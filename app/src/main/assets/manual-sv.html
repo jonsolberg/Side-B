@@ -33,23 +33,28 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <ol class="toc">
 <li><a href="#start">Kom igång</a></li>
 <li><a href="#screen">Skärmen</a></li>
-<li><a href="#inputs">Ingångar: USB-C och mikrofon</a></li>
+<li><a href="#inputs">Ingångar, nivåer och stämapparat</a></li>
 <li><a href="#record">Inspelning och pålägg</a></li>
-<li><a href="#punch">Punch-in, loop och lokatorer</a></li>
+<li><a href="#punch">Punch-in, loop, lokatorer och markörer</a></li>
 <li><a href="#latency">Latenskompensation</a></li>
 <li><a href="#mix">Mixern</a></li>
 <li><a href="#fx">Reverb och delay</a></li>
-<li><a href="#edit">Ångra, mixa ner, importera och töm</a></li>
+<li><a href="#auto">Automation</a></li>
+<li><a href="#cue">Lyssningsmixen</a></li>
+<li><a href="#takes">Tagningar</a></li>
+<li><a href="#edit">Ångra, redigering, nermixning och import</a></li>
+<li><a href="#vari">Varispeed</a></li>
+<li><a href="#pedal">Fotpedal och MIDI</a></li>
 <li><a href="#export">Export och delning</a></li>
 <li><a href="#projects">Projekt och backup</a></li>
-<li><a href="#settings">Tempo, metronom och inställningar</a></li>
+<li><a href="#settings">Inställningar</a></li>
 <li><a href="#tips">Tips och felsökning</a></li>
 </ol>
 
 <h2 id="start">1. Kom igång</h2>
 <ol>
 <li>Anslut pedalbordet eller ljudkortet med en USB-C OTG-adapter – eller använd bara telefonens mikrofon.</li>
-<li>Tryck på <span class="k">●</span>-knappen i början av ett spår på bandet (eller <span class="k">R</span> på en kanal) för att göra spåret inspelningsredo. Det blinkar rött.</li>
+<li>Tryck på den runda <span class="k">●</span>-knappen i början av ett spår på bandet (eller <span class="k">R</span> på en kanal) för att göra spåret inspelningsredo. Det blinkar rött.</li>
 <li>Tryck på den röda <span class="k">●</span>-tangenten. Du får en takts inräkning med metronomen, sedan spelar Side B in.</li>
 <li>Tryck <span class="k">■</span> för att stoppa, <span class="k">⏮</span> för att gå till början och <span class="k">▶</span> för att lyssna.</li>
 <li>Gör ett annat spår redo och spela in nästa stämma medan du hör den första. Det är pålägg.</li>
@@ -60,115 +65,156 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <table>
 <tr><td>Överst</td><td>Projektets namn (tryck för dina projekt), ångra, gör om, exportera och ⋮-menyn.</td></tr>
 <tr><td>Räkneverket</td><td><span class="lcd">00:14.337</span> visar minuter, sekunder och millisekunder, med takt och slag under och vad maskinen gör (SPELAR, REC, INRÄKNING, REC REDO).</td></tr>
-<tr><td>Tempo / ingång</td><td>Tryck på tempoknappen för tempo och taktart. Ingångsknappen visar vad du spelar in från (MIC, USB · 2 IN …) och öppnar inställningarna.</td></tr>
-<tr><td>Bandet</td><td>Fyra spår med vågformerna, en linjal med taktnummer och spelhuvudet. Tryck för att flytta spelhuvudet, dra i sidled för att rulla, nyp för att zooma. Den runda knappen i början av varje spår gör det inspelningsredo. Håll inne på ett spår för spårmenyn.</td></tr>
-<tr><td>Lokatorraden</td><td><span class="k">IN</span> <span class="k">OUT</span> sätter lokatorerna vid spelhuvudet (håll inne för att hoppa dit), <span class="k">LOOP</span>, <span class="k">PUNCH</span> och <span class="k">KLICK</span> (av, vid inspelning, alltid).</td></tr>
-<tr><td>Mixern</td><td>Fyra kanaler och mastern. <span class="k">MIX</span> och <span class="k">EQ</span> växlar vad rattarna gör.</td></tr>
-<tr><td>Transport</td><td><span class="k">⏮</span> till början, <span class="k">⏪</span> <span class="k">⏩</span> en takt bakåt eller framåt, <span class="k">■</span> stopp, <span class="k">▶</span> spela/stopp, <span class="k">●</span> spela in.</td></tr>
+<tr><td>Hastighetshjulet</td><td>Varispeed. Dra för att spela fortare eller långsammare, dubbeltryck för normal hastighet, tryck en gång för exakta inställningar (avsnitt 13).</td></tr>
+<tr><td>Tempo, stämma, ingång</td><td>Tempo och taktart; stämapparaten; och ingången du spelar in från (MIC, USB · 2 IN …), som öppnar inställningarna.</td></tr>
+<tr><td>Bandet</td><td>Fyra spår med vågformerna, en linjal med taktnummer, markörer och IN/OUT-flaggorna, och spelhuvudet. Tryck för att flytta spelhuvudet, dra i sidled för att rulla, nyp för att zooma. Den runda knappen i början av varje spår gör det inspelningsredo. Håll inne på ett spår för spårmenyn.</td></tr>
+<tr><td>Lokatorraden</td><td><span class="k">IN</span> <span class="k">OUT</span> sätter lokatorerna (håll inne för att hoppa dit), <span class="k">LOOP</span>, <span class="k">PUNCH</span>, <span class="k">KLICK</span> (av, vid inspelning, alltid) och <span class="k">MÄRK</span> (lägg till en markör; håll inne för listan).</td></tr>
+<tr><td>Mixern</td><td>Fyra kanaler och mastern. <span class="k">MIX</span> och <span class="k">EQ</span> växlar vad rattarna gör. Tryck på ett spårnamn (rutan med ▾) för dess meny.</td></tr>
+<tr><td>Transport</td><td><span class="k">⏮</span> till början, <span class="k">⏪</span> <span class="k">⏩</span> en takt bakåt eller framåt (håll inne: föregående eller nästa markör), <span class="k">■</span> stopp, <span class="k">▶</span> spela/stopp, <span class="k">●</span> spela in.</td></tr>
 </table>
 <div class="tip">Vrid en ratt genom att dra i sidled, eller håll fingret på den ett ögonblick (du känner ett litet tick) och dra uppåt eller nedåt. Flytta en fader genom att ta tag i knoppen, eller håll fingret var som helst på den. Ett snabbt svep uppåt eller nedåt rullar alltid skärmen, var du än börjar. Dubbeltryck på en ratt eller fader för att nollställa den.</div>
 
-<h2 id="inputs">3. Ingångar: USB-C och mikrofon</h2>
+<h2 id="inputs">3. Ingångar, nivåer och stämapparat</h2>
 <h3>Pedalbord och ljudkort</h3>
 <p>Side B fungerar med USB-ljudenheter av standardklass – de flesta ljudkort och modellers med USB-port, som Line 6 HX Stomp. Anslut med en USB-C OTG-adapter (eller en USB-C-kabel om enheten har USB-C). De flesta telefoner behöver ingen drivrutin.</p>
-<p>I <em>Inställningar → Ingång</em>:</p>
-<ul>
-<li><b>Automatiskt</b> använder USB-ljud när det är anslutet, annars telefonen.</li>
-<li><b>Telefonens mikrofon</b> använder alltid den inbyggda mikrofonen – bra för sång och akustiska instrument, även med ett ljudkort anslutet.</li>
-<li><b>USB-ljudkort</b> använder USB-enheten och faller tillbaka på telefonen om den saknas.</li>
-</ul>
-<p>Ingången öppnas när ett spår är inspelningsredo. Har enheten fler än två kanaler ber Side B Android om alla (upp till åtta).</p>
-<h3>Ingångskanal per spår</h3>
-<p>Knappen <span class="k">IN 1</span> överst på varje kanal väljer vad spåret spelar in: ingång 1, ingång 2, … eller <span class="k">IN 1+2</span>, en monosumma av de två första. Gör två spår med olika ingångar redo för att spela in två källor samtidigt – till exempel gitarr på ingång 1 och en mikrofon på ingång 2.</p>
+<p>I <em>Inställningar → Ingång</em>: <b>Automatiskt</b> använder USB-ljud när det är anslutet, annars telefonen; <b>Telefonens mikrofon</b> använder alltid den inbyggda mikrofonen; <b>USB-ljudkort</b> använder USB-enheten och faller tillbaka på telefonen om den saknas.</p>
+<p>Ingången öppnas när ett spår är redo (eller stämapparaten är öppen). Har enheten fler än två kanaler ber Side B Android om alla (upp till åtta).</p>
+<h3>Ingångskanal och nivå per spår</h3>
+<p>Knappen <span class="k">IN 1</span> överst på varje kanal väljer vad spåret spelar in: ingång 1, ingång 2, … eller <span class="k">IN 1+2</span>, en monosumma av de två första. Gör två spår med olika ingångar redo för att spela in två källor samtidigt.</p>
+<p>I samma dialog finns <b>ingångsnivån (trim)</b>, −24 till +24 dB. Redo spår visar ingångsnivån på sin mätare – sikta på toppar i gult.</p>
 <h3>Medhörning</h3>
-<p><span class="k">MON</span> låter dig höra ingången i telefonen när spåret är redo. Låt den vara av om du redan hör dig själv genom förstärkaren eller enhetens egna utgångar. Med telefonens mikrofon ska du använda hörlurar – högtalaren skulle ge rundgång.</p>
+<p><span class="k">MON</span> låter dig höra ingången i telefonen när spåret är redo. Låt den vara av om du redan hör dig själv genom förstärkaren eller enhetens egna utgångar. Med telefonens mikrofon ska du använda hörlurar.</p>
+<h3>Stämapparat</h3>
+<p>Tryck på <span class="k">STÄMMA</span> vid räkneverket (eller <em>⋮ → Stämapparat</em>). Spela en sträng i taget; tonen, frekvensen och hur många cent du ligger fel visas, och nålen blir grön när det stämmer (A = 440 Hz). Välj ingången som instrumentet kommer in på.</p>
 
 <h2 id="record">4. Inspelning och pålägg</h2>
 <ul>
-<li><b>Gör ett spår redo</b> med den runda knappen på bandet, med <span class="k">R</span> eller i spårmenyn. Redo spår blinkar och deras mätare visar ingångsnivån, så att du kan ställa nivåerna innan du spelar in.</li>
-<li><b>Spela in från stopp:</b> tryck <span class="k">●</span>. Du får inräkningen (Inställningar) och inspelningen startar där spelhuvudet stod.</li>
+<li><b>Gör ett spår redo</b> med den runda knappen på bandet, med <span class="k">R</span> eller i spårmenyn.</li>
+<li><b>Spela in från stopp:</b> tryck <span class="k">●</span>. Du får inräkningen och inspelningen startar där spelhuvudet stod.</li>
 <li><b>Hoppa in under uppspelning:</b> tryck <span class="k">●</span> medan bandet går så börjar inspelningen direkt. Tryck <span class="k">●</span> igen för att hoppa ur och fortsätta spela.</li>
-<li>Inspelning <b>ersätter</b> det som fanns på spåret, som på band. Ångra tar tillbaka den gamla tagningen.</li>
-<li>Medan ett spår spelas in tystas dess gamla ljud (utom utanför punch-området), så du hör bara de andra spåren och – med MON – dig själv.</li>
+<li>Inspelning <b>ersätter</b> det som fanns på spåret, som på band – med en kort övertoning i början och slutet av varje inhopp så att det inte klickar. Ångra tar tillbaka den gamla tagningen, eller använd tagningar (avsnitt 11) för att behålla flera.</li>
+<li>Medan ett spår spelas in tystas dess gamla ljud (utom utanför punch-området), så du hör de andra spåren och – med MON – dig själv.</li>
 <li>Varje spår rymmer upp till 30 minuter i 48 kHz och 32-bitars flyttal och sparas i telefonen medan du spelar in.</li>
+<li><b>Skärmen släckt eller en annan app:</b> inspelning och uppspelning fortsätter i bakgrunden, med en avisering som har en stoppknapp. När du stoppar släpper Side B ljudet.</li>
 </ul>
 
-<h2 id="punch">5. Punch-in, loop och lokatorer</h2>
-<p>De två lokatorerna, IN och OUT, är flaggorna på linjalen. Dra dem, eller sätt dem vid spelhuvudet med knapparna <span class="k">IN</span> och <span class="k">OUT</span>. Du drar dem fritt, så att du kan finjustera exakt – du känner ett litet tick varje gång en flagga passerar ett taktstreck. <b>Dubbeltryck på en flagga</b> för att fästa den vid närmaste takt. Tryck på linjalen för att flytta spelhuvudet till närmaste takt.</p>
+<h2 id="punch">5. Punch-in, loop, lokatorer och markörer</h2>
+<p>De två lokatorerna, IN och OUT, är flaggorna på linjalen. Dra dem fritt för att placera dem exakt – du känner ett litet tick varje gång en flagga passerar ett taktstreck. <b>Dubbeltryck på en flagga</b> för att fästa den vid närmaste takt. Knapparna <span class="k">IN</span> och <span class="k">OUT</span> sätter dem vid spelhuvudet. Tryck på linjalen för att hoppa till närmaste takt.</p>
 <ul>
-<li><b>LOOP</b> spelar området mellan IN och OUT om och om igen. Perfekt för att öva in en stämma. Står spelhuvudet vid OUT eller senare när du trycker på spela börjar uppspelningen vid IN; står det före IN får du den biten en gång som ansats och sedan loopen.</li>
-<li><b>PUNCH</b> begränsar inspelningen till området. Starta en bit före IN och tryck på inspelning; räkneverket visar <span class="lcd">REC REDO</span> tills bandet når IN, spelar in till OUT, och du hör den gamla tagningen utanför området. Perfekt för att laga en enda fras.</li>
+<li><b>LOOP</b> spelar området mellan IN och OUT om och om igen. Står spelhuvudet vid OUT eller senare när du trycker på spela börjar uppspelningen vid IN; står det före IN får du den biten en gång som ansats.</li>
+<li><b>PUNCH</b> begränsar inspelningen till området. Starta en bit före IN och tryck på inspelning; räkneverket visar <span class="lcd">REC REDO</span> tills IN, spelar in till OUT, och du hör den gamla tagningen utanför området.</li>
 <li>LOOP och PUNCH tillsammans låter dig ta flera försök på en stämma – varje varv ersätter det förra, och ångra går tillbaka till före det första.</li>
 </ul>
+<h3>Markörer</h3>
+<p><span class="k">MÄRK</span> lägger en markör vid spelhuvudet (vers, refräng …). Markörerna syns som blå romber på linjalen. <b>Tryck på en markör</b> för en snabbmeny: gå till, byt namn, flytta hit, fäst vid närmaste takt, radera – eller <b>dra den</b> för att flytta den. Håll inne <span class="k">⏪</span> eller <span class="k">⏩</span> för att hoppa till föregående eller nästa markör (eller lokator). Håll inne MÄRK för listan.</p>
 
 <h2 id="latency">6. Latenskompensation</h2>
 <p>När du pålägger har det du hör redan varit på väg några millisekunder, och det du spelar likaså. Side B flyttar varje ny tagning bakåt med den tiden så att den hamnar rätt mot de andra spåren.</p>
 <ul>
 <li><b>Automatisk</b> (standard) uppskattar den med hjälp av Androids tidsstämplar.</li>
-<li><b>Mät latens</b> spelar åtta klick och lyssnar efter dem. Med telefonen: höj volymen. Med USB: koppla enhetens utgång till dess ingång (eller ställ en mikrofon framför högtalaren). Resultatet används sedan.</li>
-<li>Du kan också ställa in den för hand med reglaget: hamnar nya tagningar för sent, öka; hamnar de för tidigt, minska.</li>
+<li><b>Mät latens</b> spelar åtta klick och lyssnar efter dem. Med telefonen: höj volymen. Med USB: koppla enhetens utgång till dess ingång. Resultatet används sedan.</li>
+<li>Du kan också ställa in den för hand: hamnar nya tagningar för sent, öka; för tidigt, minska.</li>
 </ul>
 
 <h2 id="mix">7. Mixern</h2>
-<h3>Kanalerna</h3>
 <table>
-<tr><td>MIX-sidan</td><td><b>PAN</b> vänster/höger, <b>REVERB</b> och <b>DELAY</b> skickar till effekterna.</td></tr>
-<tr><td>EQ-sidan</td><td><b>DISKANT</b> (hylla vid 8 kHz), <b>MID</b> med <b>MID-FREKV</b> (200 Hz – 5 kHz) och <b>BAS</b> (hylla vid 100 Hz), var och en ±12 dB. <b>LÅGKLIPP</b> tar bort muller under 80 Hz.</td></tr>
+<tr><td>MIX-sidan</td><td><b>PAN</b>, <b>REVERB</b>- och <b>DELAY</b>-sändningar och <b>CUE</b> – spårets nivå i lyssningsmixen (avsnitt 10).</td></tr>
+<tr><td>EQ-sidan</td><td><b>DISKANT</b> (hylla vid 8 kHz), <b>MID</b> med <b>MID-FREKV</b> (200 Hz – 5 kHz), <b>BAS</b> (hylla vid 100 Hz), var och en ±12 dB, <b>KOMP</b> – en kompressor med en ratt (mer = jämnare, med automatisk utjämning av nivån) – och <b>LÅGKLIPP</b> (under 80 Hz).</td></tr>
 <tr><td>Fadern</td><td>Från tyst (−∞) till +6 dB, med ett mjukt stopp vid 0 dB. Mätaren bredvid visar nivån efter fadern.</td></tr>
 <tr><td>R M S MON</td><td>Inspelningsredo, tysta, solo och medhörning.</td></tr>
+<tr><td>AUTO</td><td>Automation: AUTO (av), LÄS eller SKRIV – se avsnitt 9.</td></tr>
 </table>
-<p>Tryck på ett spårs namn för dess meny: redo, byt namn, ingång, importera, mixa ner och töm.</p>
-<h3>Mastern</h3>
-<p>Masterkanalen har <b>FX…</b> (effektinställningarna), reverb- och delayreturerna, delayns återkoppling och synk samt masterfadern med en stereomätare. Den lilla rutan överst på en mätare lyser rött när något har klippt – tryck <span class="k">CLIP</span> för att nollställa och dra ner en fader.</p>
+<p>Masterkanalen har <b>FX…</b>, reverb- och delayreturerna, delayns återkoppling och synk, masterfadern med stereomätare, <b>LIMIT</b> – en limiter som hindrar mixen från att klippa och låter den låta starkare – och <b>CLIP</b> för att släcka de röda klipplamporna.</p>
 
 <h2 id="fx">8. Reverb och delay</h2>
-<p>Det finns ett reverb och ett delay som alla spår delar: varje spår skickar så mycket du vill med sina REVERB- och DELAY-rattar, och returerna på mastern avgör hur starka effekterna är. Öppna <em>⋮ → Reverb &amp; delay</em> eller <b>FX…</b>.</p>
+<p>Ett reverb och ett delay delas av alla spår: varje spår skickar med sina REVERB- och DELAY-rattar, och returerna på mastern avgör hur starka effekterna är. Öppna <em>⋮ → Reverb &amp; delay</em> eller <b>FX…</b>.</p>
 <ul>
-<li><b>Reverb:</b> storlek (litet rum till stor hall), ton (mörk till ljus) och nivå.</li>
-<li><b>Delay:</b> tid i millisekunder eller synkad till tempot (1/4, punkterad 1/8, 1/8, 1/8-triol, 1/16, 1/2), återkoppling (hur många repetitioner), ton (mörka bandekon till ljusa), ping-pong (repetitionerna studsar mellan vänster och höger) och nivå. Ändrar du tiden medan det spelar böjs tonhöjden som på ett bandeko.</li>
-</ul>
-<p>Effekterna hörs vid uppspelning, i exporter och (om du vill) vid nermixning. Själva spåren förblir torra.</p>
-
-<h2 id="edit">9. Ångra, mixa ner, importera och töm</h2>
-<ul>
-<li><b>Ångra/gör om</b> (överst) gäller senaste tagningen, nermixningen, importen eller tömningen.</li>
-<li><b>Mixa ner</b> (<em>⋮ → Mixa ner spår</em> eller spårmenyn) är klassisk ping-pong: mixa några spår – med sin EQ, sina fadrar och panoreringar och om du vill effekterna – till ett annat spår, så att du får lediga spår för fler stämmor. Du kan tömma källspåren efteråt. Ett centrerat spår mixas ner med samma nivå.</li>
-<li><b>Importera ljudfil</b> (spårmenyn) lägger en WAV, MP3, M4A, FLAC eller OGG på spåret vid spelhuvudet – ett komp, en trumloop eller en gammal idé. Stereofiler summeras till mono.</li>
-<li><b>Töm spåret</b> (spårmenyn) raderar ett spår.</li>
+<li><b>Reverb:</b> storlek, ton och nivå.</li>
+<li><b>Delay:</b> tid i millisekunder eller synkad till tempot (1/4, punkterad 1/8, 1/8, 1/8-triol, 1/16, 1/2), återkoppling, ton, ping-pong och nivå.</li>
 </ul>
 
-<h2 id="export">10. Export och delning</h2>
+<h2 id="auto">9. Automation</h2>
+<p>Automation spelar in dina rörelser med fader, panorering och tystning över tid och spelar upp dem igen, så att mixen kan ändras under låten – solot upp, versgitarren ner.</p>
+<ul>
+<li>Ställ spårets <span class="k">AUTO</span>-knapp på <b>SKRIV</b> (röd). Spela och rör fadern eller PAN-ratten: medan fingret ligger på den spelas rörelserna in och ersätter det som fanns; släpp så tar den befintliga automationen över igen. Tryck på tysta-knappen spelas också in.</li>
+<li>Ställ den på <b>LÄS</b> (grön) för att spela upp automationen utan att ändra den. Fadern och panoreringen följer med, och volymkurvan syns som en linje på spåret.</li>
+<li><b>AUTO</b> (av) struntar i automationen och använder fadern som den står.</li>
+<li>Spårmenyn → <em>Rensa automation</em> börjar om. Automationen följer med i exporter och nermixningar.</li>
+</ul>
+
+<h2 id="cue">10. Lyssningsmixen</h2>
+<p>Lyssningsmixen är det du hör när du spelar in – ofta en annan balans än slutmixen: mer klick och bas, mindre av dig själv, eller tvärtom.</p>
+<ul>
+<li><b>CUE</b>-ratten på varje kanal (MIX-sidan) ställer spårets nivå i lyssningsmixen jämfört med huvudmixen: 100 % är samma, mindre är svagare, mer är starkare.</li>
+<li>Under <em>Inställningar → Lyssningsmix</em> väljer du om du hör huvudmixen eller lyssningsmixen. Med ett USB-ljudkort med fyra utgångar kan huvudmixen gå till utgång 1–2 (högtalare) och lyssningsmixen till 3–4 (hörlurar).</li>
+<li>Exporter använder alltid huvudmixen.</li>
+</ul>
+
+<h2 id="takes">11. Tagningar</h2>
+<p>Varje spår kan ha flera tagningar – olika versioner av samma stämma – och du väljer vilken som spelas. Spårmenyn → <em>Tagningar</em>:</p>
+<ul>
+<li>Välj en tagning för att göra den till den som spelas och som nya inspelningar hamnar på.</li>
+<li><b>Ny tom tagning</b> för ett nytt försök; <b>Ny tagning som kopia</b> när du bara vill göra om en del och behålla resten.</li>
+<li>Radera tagningar du inte behöver. Tagningarna sparas i projektet; en .sideb-backup tar med varje spårs valda tagning.</li>
+</ul>
+
+<h2 id="edit">12. Ångra, redigering, nermixning och import</h2>
+<ul>
+<li><b>Ångra/gör om</b> (överst) går tillbaka upp till 25 steg: tagningar, nermixningar, importer, redigeringar och tömningar.</li>
+<li><b>Redigering</b> (spårmenyn → <em>Redigera (IN–OUT)</em>) gäller området mellan IN och OUT: kopiera, klipp ut (kopiera och tysta), klistra in vid spelhuvudet, tysta, tona in eller tona ut. Kopiera hela spåret till ett annat spår, eller byt plats på två spår.</li>
+<li><b>Mixa ner</b> (<em>⋮ → Mixa ner spår</em>) är klassisk ping-pong: mixa några spår – med sin EQ, sina fadrar, panoreringar och automation, och om du vill effekterna – till ett annat spår. Du kan tömma källspåren efteråt.</li>
+<li><b>Importera ljudfil</b> (spårmenyn) lägger en WAV, MP3, M4A, FLAC eller OGG på spåret vid spelhuvudet.</li>
+</ul>
+
+<h2 id="vari">13. Varispeed</h2>
+<p>Som pitch-ratten på en kassett-portastudio: hela bandet spelar fortare eller långsammare, och högre eller lägre, ±12 %. Dra hastighetshjulet vid räkneverket, dubbeltryck för normal hastighet, eller tryck för en dialog med halvtonssteg.</p>
+<ul>
+<li>Öva in ett svårt parti i lägre takt, eller stäm låten mot ett instrument du inte kan stämma om.</li>
+<li>Spela in i lägre hastighet så kommer stämman tillbaka snabbare och högre i normal hastighet – det gamla bandtricket för snabba löp.</li>
+<li>Metronomen följer bandet. Exporter och nermixningar görs alltid i normal hastighet.</li>
+</ul>
+
+<h2 id="pedal">14. Fotpedal och MIDI</h2>
+<p>Styr Side B med fötterna: vilken MIDI-fotpedal som helst via USB eller Bluetooth MIDI (den skickar CC, noter eller programbyten) eller en Bluetooth-bladvändare som fungerar som tangentbord. Det fungerar även med skärmen släckt.</p>
+<ul>
+<li><em>Inställningar → Fotpedal och MIDI → Välj fotpedalens knappar</em>: tryck på en funktion (spela/stoppa, spela in/punch, stopp, till början, ångra, LOOP, PUNCH, lägg till markör, föregående/nästa markör) och tryck på knappen du vill använda.</li>
+<li><b>MIDI start/stopp</b> från en annan enhet kan starta och stoppa Side B.</li>
+<li><b>Skicka MIDI-klocka</b> skickar klocka, sångposition och start/stopp till allt som är anslutet – en trummaskin eller looper följer då Side B:s tempo och transport.</li>
+</ul>
+
+<h2 id="export">15. Export och delning</h2>
 <p>Tryck på exportknappen överst och välj:</p>
 <ul>
-<li><b>Mixen</b> – stereo, som du hör den (även tysta och solo), som WAV 16 bitar, WAV 24 bitar eller M4A (AAC, liten och lätt att skicka). Reverb- och delaysvansarna följer med.</li>
-<li><b>Separata spår</b> – en WAV per spår som har ljud. <em>Som inspelat</em> ger de torra monotagningarna, redo för ett datorprogram; <em>med EQ, fader, panorering och effekter</em> ger stereospår som tillsammans blir mixen.</li>
-<li><b>Projektbackup</b> – en .sideb-fil (se nedan).</li>
+<li><b>Mixen</b> – stereo, som du hör den, som WAV 16 bitar, WAV 24 bitar eller M4A. Val: <b>normalisera</b> (högsta topp till −0,3 dB), <b>tona in</b> (1 s) och <b>tona ut</b> i slutet (3 s).</li>
+<li><b>Separata spår</b> – en WAV per spår: torrt (som inspelat) eller med EQ, fader, panorering, automation och effekter.</li>
+<li><b>Projektbackup</b> – en .sideb-fil.</li>
 </ul>
-<p>Välj hela låten eller området mellan IN och OUT. <b>Spara till…</b> skriver filen eller filerna till en mapp du väljer; <b>Dela…</b> skickar dem direkt till en annan app, som mejl, chatt eller molnlagring.</p>
+<p>Välj hela låten eller området mellan IN och OUT. <b>Spara till…</b> skriver filerna till en mapp; <b>Dela…</b> skickar dem till en annan app.</p>
 
-<h2 id="projects">11. Projekt och backup</h2>
-<p>Allt sparas automatiskt medan du arbetar. Tryck på projektnamnet (eller <em>⋮ → Projekt</em>) för att öppna ett annat projekt. Håll inne på ett projekt för att byta namn, duplicera, säkerhetskopiera eller radera det. <em>Nytt projekt</em> börjar ett tomt.</p>
+<h2 id="projects">16. Projekt och backup</h2>
+<p>Allt sparas automatiskt. Tryck på projektnamnet (eller <em>⋮ → Projekt</em>) för att öppna ett annat projekt; håll inne på ett projekt för att byta namn, duplicera, säkerhetskopiera eller radera det.</p>
 <p>En <b>.sideb-backup</b> är en zip-fil med projektets inställningar och en WAV per spår. Använd den för att hålla dina idéer säkra, flytta dem till en annan telefon (<em>Projekt → Importera…</em>) eller ta spåren till en dator – packa bara upp den.</p>
 
-<h2 id="settings">12. Tempo, metronom och inställningar</h2>
+<h2 id="settings">17. Inställningar</h2>
 <ul>
-<li><b>Tempo och taktart</b> (tempoknappen): 30–300 BPM och 1–12 slag per takt, eller knacka tempot. Tempot styr taktlinjalen, metronomen, inräkningen och synkade delaytider – det ändrar inte inspelat ljud.</li>
-<li><b>Metronom</b>: <span class="k">KLICK</span> växlar mellan av / vid inspelning / alltid. Klicket hörs bara i högtalaren eller hörlurarna, aldrig i inspelningar eller exporter. Ställ volymen i Inställningar.</li>
-<li><b>Inräkning</b>: av, en eller två takter innan inspelning från stopp.</li>
-<li><b>Utseende</b>: automatiskt (som telefonen), mörkt eller ljust.</li>
-<li><b>Språk</b>: automatiskt (som telefonen), svenska eller engelska. På Android 13 och senare är det samma inställning som appspråket i telefonens inställningar.</li>
-<li><b>Ingång</b> och <b>latens</b>: se avsnitt 3 och 6.</li>
+<li><b>Utseende</b> och <b>språk</b>: automatiskt (som telefonen) eller valfritt.</li>
+<li><b>Ingång</b> och <b>latens</b>: avsnitt 3 och 6.</li>
+<li><b>Lyssningsmix</b>: avsnitt 10. <b>Fotpedal och MIDI</b>: avsnitt 14.</li>
+<li><b>Gå tillbaka dit uppspelningen startade när du stoppar</b> – praktiskt för flera försök på samma ställe.</li>
+<li><b>Håll skärmen tänd</b>: alltid när Side B är öppen, bara när bandet går, eller aldrig.</li>
+<li><b>Inräkning</b>: av, en eller två takter. <b>Metronom</b>: av, vid inspelning eller alltid, och dess volym. Klicket hamnar aldrig i inspelningar eller exporter.</li>
+<li><b>Tempo och taktart</b> (tempoknappen): 30–300 BPM, 1–12 slag per takt, eller knacka tempot.</li>
 </ul>
 
-<h2 id="tips">13. Tips och felsökning</h2>
+<h2 id="tips">18. Tips och felsökning</h2>
 <ul>
-<li><b>Ingen ingångsnivå?</b> Gör ett spår redo – ingången öppnas först då. Kontrollera att Side B får använda mikrofonen (Androids inställningar → Appar → Side B → Behörigheter) och att ingången i Inställningar är den du tänkt.</li>
-<li><b>USB-enheten hittas inte?</b> Prova en annan OTG-adapter eller kabel, se till att enheten är klasskompatibel (fungerar utan drivrutiner på en dator) och att den har ström. Vissa enheter måste ställas i läget "USB-ljud".</li>
-<li><b>Pålägg hamnar för tidigt eller sent?</b> Kör <em>Mät latens</em> en gång för varje uppsättning (telefon, ljudkort, pedalbord).</li>
-<li><b>Klick och avbrott?</b> Stäng andra appar som använder ljud. Side B gör själv bufferten större om telefonen inte hinner med.</li>
-<li><b>Inspelningen stoppar när jag lämnar appen.</b> Det är avsiktligt – Android låter inte appar spela in i bakgrunden utan en avisering. Skärmen hålls tänd medan Side B är öppen.</li>
+<li><b>Ingen ingångsnivå?</b> Gör ett spår redo – ingången öppnas först då. Kontrollera att Side B får använda mikrofonen, och ingången i Inställningar.</li>
+<li><b>USB-enheten hittas inte?</b> Prova en annan OTG-adapter eller kabel, se till att enheten är klasskompatibel och har ström.</li>
+<li><b>Pålägg hamnar för tidigt eller sent?</b> Kör <em>Mät latens</em> en gång för varje uppsättning.</li>
+<li><b>Klick och avbrott?</b> Stäng andra appar som använder ljud. Side B gör själv bufferten större vid behov.</li>
+<li><b>Ingen avisering vid inspelning i bakgrunden?</b> Tillåt aviseringar för Side B i Androids inställningar.</li>
 <li><b>Rundgång med mikrofonen?</b> Använd hörlurar, eller låt MON vara av.</li>
-<li>Spelat in något bra? Exportera en backup då och då – telefoner kommer bort.</li>
+<li>Spelat in något bra? Exportera en backup då och då.</li>
 </ul>
 
 <h2>Om</h2>

@@ -19,35 +19,36 @@ Everything runs on the phone – no accounts, no network, no ads.
 
 ## Features
 
-- **Four tracks**, 48 kHz / 32-bit float, up to 30 minutes per track, stored on disk (not in memory)
+- **Four tracks**, 48 kHz / 32-bit float, up to 30 minutes per track, stored on disk (not in memory), with
+  **virtual takes** – keep several versions of each track and pick the best
 - **Inputs:** USB audio class devices (pedalboards such as the HX Stomp, interfaces) through a USB-C OTG
-  adapter, or the phone microphone. Automatic switching when you plug in. Each track picks its input
-  channel (1, 2, … or 1+2 summed), so you can record several tracks at once from a multi-channel device
-- **Transport:** play, stop, record, return to start, bar-wise rewind/forward, tap the tape to locate
-- **Recording:** arm one or more tracks (the round button on each lane of the tape, or R on the strip), count-in (off/1/2 bars), metronome (off/while recording/always,
-  with accent and volume), input monitoring per track (MON), auto-arm of the first empty track
-- **Punch in/out** between the IN and OUT locators, **loop** playback (also loop-recording), locators
-  draggable on the ruler and snapping to beats
-- **Latency compensation**, automatic from Android's stream timestamps or measured with a click test,
-  so overdubs line up with what you heard
-- **Undo/redo** of the last take, bounce, import or clear
-- **Mixer:** per track fader, pan, 3-band EQ with sweepable mid (100 Hz shelf, 200 Hz–5 kHz peak,
-  8 kHz shelf), low cut, reverb and delay sends, mute and solo, peak meters. Master fader with stereo meter
-- **Effects:** a Freeverb-style reverb (size, tone, return) and a tape-style stereo delay (time in ms or synced
-  to the tempo, feedback, tone, ping-pong, return)
-- **Bounce (ping-pong)** any tracks onto another, with or without the effects, optionally clearing the sources
-- **Import** an audio file (WAV, MP3, M4A, FLAC, OGG …) onto a track at the playhead
-- **Export** the mix (WAV 16/24-bit or M4A/AAC), separate tracks (dry mono WAVs or processed stereo WAVs),
+  adapter, or the phone microphone. Each track picks its input channel (1, 2, … or 1+2 summed) and has its own
+  input trim, so you can record several tracks at once from a multi-channel device. Built-in **tuner**
+- **Transport:** play, stop, record, return to start, bar-wise rewind/forward, **markers** (tap a marker on the
+  ruler to edit it, drag it to move it, long-press ⏪/⏩ to jump between them), optional autoreturn
+- **Recording:** arm tracks on the tape or the strips, count-in, metronome, input monitoring, **soft punch-in/out**
+  (short crossfades), **punch** and **loop** between IN and OUT (drag the flags freely, double-tap to snap to a bar),
+  latency compensation (automatic or measured), and recording on with the screen off
+- **Varispeed** ±12 % on a wheel by the counter, like the pitch control on a cassette portastudio
+- **Mixer:** per track fader, pan, 3-band EQ with sweepable mid, one-knob compressor, low cut, reverb and delay
+  sends, mute, solo, meters; master fader with limiter
+- **Automation** of fader, pan and mute (read / touch-write), drawn on the tape
+- **Cue mix** with a CUE level per track – on the phone, or on outputs 3–4 of a four-output USB interface
+- **Effects:** a Freeverb-style reverb and a tape-style stereo delay (free or synced, ping-pong)
+- **Editing** of the IN–OUT range: copy, cut, paste, silence, fade in/out; copy or swap whole tracks; 25-step undo
+- **Bounce (ping-pong)** tracks onto another, and **import** audio files (WAV, MP3, M4A, FLAC, OGG …)
+- **Foot switch and MIDI:** learnable MIDI or Bluetooth-keyboard pedal buttons for the transport, punch, undo and
+  markers; MIDI clock and start/stop out to sync a drum machine or looper
+- **Export** the mix (WAV 16/24-bit or M4A, optionally normalised with fades) or separate tracks (dry or processed),
   the whole song or between the locators – save to a folder or share directly
-- **Projects:** new, open, rename, duplicate, delete, autosave. Back up or move a project as a `.sideb` file
-  (a zip with the settings and a WAV per track) and import it again
-- Tempo and metre with tap tempo, bar/beat counter
-- Dark, light or automatic theme, English and Swedish, and a full manual inside the app (⋮ → Manual)
+- **Projects:** new, open, rename, duplicate, delete, autosave, and `.sideb` backups (a zip with a WAV per track)
+- Dark, light or automatic theme, English and Swedish (also selectable in the app), keep-screen-on setting, and a
+  full manual inside the app (⋮ → Manual)
 
 ## Tips
 
 - Use the **MIX / EQ** tabs to switch the knobs on the channel strips. Double-tap any knob or fader to reset it.
-- Long-press a lane on the tape (or tap a track name) for the track menu: rename, input, import, bounce, clear.
+- Tap a track name (or long-press its lane on the tape) for the track menu: arm, rename, input, takes, edit, import, bounce, clear, automation.
 - Long-press **IN** or **OUT** to jump to that locator.
 - Recording over existing audio replaces it, like tape. Undo brings it back.
 - With the phone microphone, monitor in headphones (or leave MON off) to avoid feedback.
