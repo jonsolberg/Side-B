@@ -8,7 +8,9 @@ package se.jonsolberg.sideb.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -94,9 +96,24 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         name.gravity = Gravity.CENTER
         name.isSingleLine = true
         name.ellipsize = TextUtils.TruncateAt.END
-        name.setPadding(0, ctx.dpi(4f), 0, ctx.dpi(4f))
+        // Looks like a button: outlined in the track colour, with a ▾ and a ripple when tapped.
+        name.setPadding(ctx.dpi(4f), ctx.dpi(5f), ctx.dpi(2f), ctx.dpi(5f))
+        val shape = GradientDrawable().apply {
+            setColor(Pal.withAlpha(color, 0.12f))
+            setStroke(ctx.dpi(1f), Pal.withAlpha(color, 0.55f))
+            cornerRadius = ctx.dp(6f)
+        }
+        name.background = RippleDrawable(ColorStateList.valueOf(Pal.withAlpha(color, 0.35f)), shape, null)
+        ctx.getDrawable(R.drawable.ic_expand)?.mutate()?.let { d ->
+            d.setTint(color)
+            d.setBounds(0, 0, ctx.dpi(14f), ctx.dpi(14f))
+            name.setCompoundDrawables(null, null, d, null)
+        }
+        name.compoundDrawablePadding = 0
+        name.isClickable = true
+        name.contentDescription = ctx.getString(R.string.track_menu_hint)
         name.setOnClickListener { cb.onTrackMenu(index) }
-        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = ctx.dpi(2f) })
 
         input.setOnClickListener { cb.onInputPick(index) }
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))

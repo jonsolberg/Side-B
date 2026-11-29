@@ -30,7 +30,7 @@
     <string name="b_click">KLICK</string>
     <string name="b_click_rec">KLICK·REC</string>
     <string name="b_click_on">KLICK·PÅ</string>
-    <string name="mixer_hint">Dubbeltryck på en kontroll för att nollställa</string>
+    <string name="mixer_hint">Tryck på ett spårnamn för dess meny · dubbeltryck för att nollställa</string>
 
     <string name="k_freq">MID-FREKV</string>
     <string name="k_low">BAS</string>
@@ -152,4 +152,5 @@
     <string name="menu_manual">Manual</string>
     <string name="manual_button">MANUAL</string>
     <string name="manual_title">Manual för Side B</string>
+    <string name="track_menu_hint">Spårmeny: redo, byt namn, ingång, importera, mixa ner, töm</string>
 </resources>
