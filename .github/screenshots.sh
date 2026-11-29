@@ -24,5 +24,20 @@ for spec in main:main:dark mixer:mixer:dark eq:eq:dark fx:fx:dark export:export:
   sleep 1
   adb exec-out screencap -p > docs/screenshot-$name.png
 done
+# Touch tests: a quick swipe that starts on a knob scrolls the page; touch-and-hold then drag turns the knob.
+adb shell am start -S -W -n $PKG/.MainActivity --ez demo true --es shot none --es theme dark
+sleep 8
+adb shell input swipe 112 1460 112 600 120
+sleep 2
+adb exec-out screencap -p > docs/test-swipe.png
+adb shell am start -S -W -n $PKG/.MainActivity --ez demo true --es shot none --es theme dark
+sleep 8
+adb shell input motionevent DOWN 330 1460
+sleep 0.6
+adb shell input motionevent MOVE 330 1400
+adb shell input motionevent MOVE 330 1300
+adb shell input motionevent MOVE 330 1250
+adb exec-out screencap -p > docs/test-hold.png
+adb shell input motionevent UP 330 1250
 adb logcat -d -s AndroidRuntime:E > docs/crash.log || true
 ls -la docs
