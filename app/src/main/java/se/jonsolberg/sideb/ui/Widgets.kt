@@ -194,8 +194,11 @@ class KnobView(
     }
 
     private var downX = 0f
+    /** Told when a finger grabs (true) and lets go (false). */
+    var onTouchState: ((Boolean) -> Unit)? = null
+    val isDragging get() = dragging
     private val gate = DragGate(this) { x, y ->
-        dragging = true; downX = x; downY = y; downNorm = norm; invalidate()
+        dragging = true; downX = x; downY = y; downNorm = norm; invalidate(); onTouchState?.invoke(true)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -214,6 +217,7 @@ class KnobView(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val tap = gate.up() && e.actionMasked == MotionEvent.ACTION_UP
+                if (dragging) onTouchState?.invoke(false)
                 dragging = false
                 if (tap) {
                     val now = SystemClock.uptimeMillis()
@@ -288,8 +292,10 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
         c.drawText(formatDb(db), cx, dp(11f), t)
     }
 
+    var onTouchState: ((Boolean) -> Unit)? = null
+    val isDragging get() = dragging
     private val gate = DragGate(this) { _, y ->
-        dragging = true; downY = y; downNorm = norm; invalidate()
+        dragging = true; downY = y; downNorm = norm; invalidate(); onTouchState?.invoke(true)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -312,6 +318,7 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val tap = gate.up() && e.actionMasked == MotionEvent.ACTION_UP
+                if (dragging) onTouchState?.invoke(false)
                 dragging = false
                 if (tap) {
                     val now = SystemClock.uptimeMillis()

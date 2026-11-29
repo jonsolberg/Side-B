@@ -229,4 +229,17 @@
     <string name="midi_follow">Starta och stoppa med MIDI start/stopp</string>
     <string name="midi_clock">Skicka MIDI-klocka och start/stopp (synka trummaskin eller looper)</string>
     <string name="pedals_note">Vilken MIDI-fotpedal som helst via USB eller Bluetooth MIDI (CC, not eller programbyte) eller en Bluetooth-bladvändare kan styra Side B, även med skärmen släckt.</string>
+    <string name="k_cue">CUE</string>
+    <string name="b_auto_off">AUTO</string>
+    <string name="b_auto_read">LÄS</string>
+    <string name="b_auto_write">SKRIV</string>
+    <string name="auto_clear">Rensa automation</string>
+    <string name="msg_auto_cleared">Automationen på %1$s är rensad</string>
+    <string name="marker_snap">Fäst vid närmaste takt</string>
+    <string name="cue_mix">Lyssningsmix (det du hör när du spelar in)</string>
+    <string name="cue_off">Samma som huvudmixen</string>
+    <string name="cue_phone">Lyssningsmixen (ställs med CUE-rattarna)</string>
+    <string name="cue_split">Huvudmix på utgång 1–2, lyssningsmix på 3–4 (USB-ljudkort med 4 utgångar)</string>
+    <string name="cue_note">CUE-ratten på varje kanal (MIX-sidan) ställer hur starkt spåret hörs i lyssningsmixen, jämfört med huvudmixen. Exporter använder alltid huvudmixen.</string>
+    <string name="msg_cue_split_failed">Ingen USB-enhet med fyra utgångar hittades – du hör huvudmixen.</string>
 </resources>

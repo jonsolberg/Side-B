@@ -150,7 +150,22 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     private val inBuf = FloatArray(BLOCK * MAX_IN)
     private var inOffset = 0
-    private val outBuf = FloatArray(BLOCK * 2)
+    private val outBuf = FloatArray(BLOCK * 4)
+    /** Output channels in use: 2, or 4 when the cue mix goes to outputs 3–4. */
+    private var outCh = 2
+    private val cueL = FloatArray(BLOCK)
+    private val cueR = FloatArray(BLOCK)
+    /** 0: you hear the main mix, 1: you hear the cue mix, 2: main on outputs 1–2 and cue on 3–4 (USB). */
+    @Volatile var outMode = 0
+        set(v) { if (field != v) { field = v; tryQuad = true; reopenOutput = true } }
+    /** True when outputs 3–4 were asked for but no such device is connected. */
+    @Volatile var cueSplitFailed = false; private set
+    @Volatile private var reopenOutput = false
+    // Automation writing state per track
+    private val wasTouchVol = BooleanArray(TrackState.TRACKS)
+    private val wasTouchPan = BooleanArray(TrackState.TRACKS)
+    private val lastAutoPos = LongArray(TrackState.TRACKS)
+    private val lastMute = BooleanArray(TrackState.TRACKS)
     private val segL = FloatArray(BLOCK)
     private val segR = FloatArray(BLOCK)
     private val mixer = Mixer(SR)
@@ -457,6 +472,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
             if (reopenInput) { reopenInput = false; closeInput(); nextInputTry = 0 }
             if (wantInput && rec == null && now >= nextInputTry) openInput()
             if (!wantInput && rec != null) closeInput()
+            if (reopenOutput) { reopenOutput = false; closeOutput(); nextOutTry = 0 }
             if (out == null && now >= nextOutTry) openOutput()
 
             val active = playing || (wantInput && rec != null) || calib != null || idleFrames < SR * 3
@@ -485,7 +501,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
                 processBlock(p)
             } else outBuf.fill(0f)
 
-            val w = try { o.write(outBuf, 0, BLOCK * 2, AudioTrack.WRITE_BLOCKING) } catch (_: Exception) { -1 }
+            val w = try { o.write(outBuf, 0, BLOCK * outCh, AudioTrack.WRITE_BLOCKING) } catch (_: Exception) { -1 }
             if (w < 0) {
                 closeOutput(); nextOutTry = now + 1000
                 continue
@@ -504,6 +520,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         val rate = if (playing) p.speed.toDouble().coerceIn(0.5, 2.0) else 1.0
         for (t in p.tracks) inGain[t.index] = dbToGain(t.inputGainDb).let { if (t.inputGainDb <= -60f) 0f else it }
         blockNanos = System.nanoTime()
+        writeAutomation(p)
         if (playing && clockPending && sendClock && posD >= 0) { clockPending = false; sendMidiStart(p) }
         feedTuner()
         var done = 0
@@ -531,13 +548,17 @@ class AudioEngine(private val ctx: Context) : InputSource {
         // Master meter + safety clip
         var pl = 0f; var pr = 0f
         for (i in 0 until BLOCK) {
-            var l = outBuf[2 * i]; var r = outBuf[2 * i + 1]
+            var l = outBuf[outCh * i]; var r = outBuf[outCh * i + 1]
             val al = abs(l); val ar = abs(r)
             if (al > pl) pl = al
             if (ar > pr) pr = ar
             if (al > 1f) { l = l.coerceIn(-1f, 1f); clipped = true }
             if (ar > 1f) { r = r.coerceIn(-1f, 1f); clipped = true }
-            outBuf[2 * i] = l; outBuf[2 * i + 1] = r
+            outBuf[outCh * i] = l; outBuf[outCh * i + 1] = r
+            if (outCh == 4) {
+                outBuf[4 * i + 2] = outBuf[4 * i + 2].coerceIn(-1f, 1f)
+                outBuf[4 * i + 3] = outBuf[4 * i + 3].coerceIn(-1f, 1f)
+            }
         }
         if (pl > masterPeak[0]) masterPeak[0] = pl
         if (pr > masterPeak[1]) masterPeak[1] = pr
@@ -564,7 +585,9 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     private fun segment(p: Project, off: Int, n: Int, rate: Double) {
         inOffset = off
-        mixer.render(p, posD, rate, n, segL, segR, tape = playing, input = this, peaks = trackPeak)
+        val cue = outMode != 0
+        mixer.render(p, posD, rate, n, segL, segR, tape = playing, input = this, peaks = trackPeak,
+            cueL = if (cue) cueL else null, cueR = if (cue) cueR else null, automation = true, live = true)
 
         // Armed tracks show their input level
         if (rec != null) {
@@ -634,8 +657,41 @@ class AudioEngine(private val ctx: Context) : InputSource {
                     l += s; r += s
                 }
             }
-            outBuf[2 * (off + i)] = l
-            outBuf[2 * (off + i) + 1] = r
+            val o = (off + i) * outCh
+            var cl = if (cue) cueL[i] else segL[i]
+            var cr = if (cue) cueR[i] else segR[i]
+            if (clickOn && lvl > 0f) { cl += l - segL[i]; cr += r - segR[i] }
+            when {
+                outCh == 4 -> { outBuf[o] = l; outBuf[o + 1] = r; outBuf[o + 2] = cl; outBuf[o + 3] = cr }
+                outMode == 1 -> { outBuf[o] = cl; outBuf[o + 1] = cr }
+                else -> { outBuf[o] = l; outBuf[o + 1] = r }
+            }
+        }
+    }
+
+    /** Touch-writes automation for tracks in WRITE: fader and pan while touched, mute when toggled. */
+    private fun writeAutomation(p: Project) {
+        if (!playing || posD < 0) return
+        val f = position
+        for (t in p.tracks) {
+            val i = t.index
+            if (t.autoMode != 2) { wasTouchVol[i] = false; wasTouchPan[i] = false; lastMute[i] = t.mute; continue }
+            val jumped = f < lastAutoPos[i]
+            if (t.touchVol) {
+                val start = !wasTouchVol[i] || jumped
+                t.autoVol.punch(if (start) f else lastAutoPos[i], f, t.volumeDb, start)
+            }
+            if (t.touchPan) {
+                val start = !wasTouchPan[i] || jumped
+                t.autoPan.punch(if (start) f else lastAutoPos[i], f, t.pan, start)
+            }
+            if (t.mute != lastMute[i]) {
+                if (t.autoMute.isEmpty) t.autoMute.punch(0, 0, if (lastMute[i]) 1f else 0f, false)
+                t.autoMute.punch(f, f, if (t.mute) 1f else 0f, false)
+            }
+            wasTouchVol[i] = t.touchVol; wasTouchPan[i] = t.touchPan
+            lastMute[i] = t.mute
+            lastAutoPos[i] = f
         }
     }
 
@@ -747,6 +803,10 @@ class AudioEngine(private val ctx: Context) : InputSource {
         nextOutTry = SystemClock.elapsedRealtime() + 2000
         try {
             val minBuf = AudioTrack.getMinBufferSize(SR, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+            // Cue on outputs 3–4 needs a USB device with at least four outputs.
+            val quad = if (outMode == 2 && tryQuad) am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { isUsb(it) && (it.channelCounts.maxOrNull() ?: 0) >= 4 } else null
+            cueSplitFailed = outMode == 2 && quad == null
             val t = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -758,14 +818,20 @@ class AudioEngine(private val ctx: Context) : InputSource {
                     AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setSampleRate(SR)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .apply { if (quad != null) setChannelIndexMask(0xF) else setChannelMask(AudioFormat.CHANNEL_OUT_STEREO) }
                         .build()
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                .setBufferSizeInBytes(max(minBuf, BLOCK * 2 * 4 * 8))
+                .setBufferSizeInBytes(max(minBuf * (if (quad != null) 2 else 1), BLOCK * 4 * 4 * 8))
                 .build()
-            if (t.state != AudioTrack.STATE_INITIALIZED) { t.release(); outputOk = false; return }
+            if (t.state != AudioTrack.STATE_INITIALIZED) {
+                t.release()
+                if (quad != null) { cueSplitFailed = true; tryQuad = false; openOutput(); return }
+                outputOk = false; return
+            }
+            if (quad != null) t.setPreferredDevice(quad)
+            outCh = if (quad != null) 4 else 2
             try { t.setBufferSizeInFrames(min(t.bufferCapacityInFrames, BLOCK * 4)) } catch (_: Exception) { }
             outBufferFrames = t.bufferSizeInFrames
             lastUnderruns = 0
@@ -776,6 +842,8 @@ class AudioEngine(private val ctx: Context) : InputSource {
             outputOk = false
         }
     }
+
+    private var tryQuad = true
 
     private fun pauseOutput() {
         val o = out ?: return
@@ -891,7 +959,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
                     val d = k - e
                     if (d in 0 until pulseLen) o = (sin(2 * PI * 2000.0 * d / SR) * 0.9 * (1.0 - d.toDouble() / pulseLen)).toFloat()
                 }
-                outb[2 * i] = o; outb[2 * i + 1] = o
+                for (c in 0 until outCh) outb[outCh * i + c] = o
                 k++
             }
             return k >= total

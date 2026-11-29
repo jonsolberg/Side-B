@@ -36,6 +36,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         fun onLocatorsChanged()
         fun onLaneLongPress(track: Int)
         fun onArmToggle(track: Int)
+        fun onMarkerTap(marker: se.jonsolberg.sideb.project.Marker)
     }
 
     var project: Project? = null
@@ -92,8 +93,8 @@ class TimelineView(ctx: Context) : View(ctx) {
             // A tap on the ruler jumps to the nearest bar line; a tap on the tape goes exactly there.
             if (e.y < rulerH) {
                 // On the ruler: a marker nearby wins, otherwise the nearest bar line.
-                val m = project?.markers?.minByOrNull { abs(xOf(it.frame) - e.x) }
-                if (m != null && abs(xOf(m.frame) - e.x) < dp(16f)) callbacks?.onLocate(m.frame)
+                val m = markerNear(e.x)
+                if (m != null) callbacks?.onMarkerTap(m)
                 else callbacks?.onLocate(snap(frameAt(e.x)))
             } else callbacks?.onLocate(frameAt(e.x))
             return true
@@ -153,13 +154,14 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val di = abs(e.x - xi); val dO = abs(e.x - xo)
                 val grab = dp(22f)
                 if (di < grab || dO < grab) dragLoc = if (di <= dO) 1 else 2
+                if (dragLoc == 0) markerNear(e.x)?.let { m -> dragMarker = m; dragLoc = 3 }
             }
             consumed = false
             flagMoved = false
             if (dragLoc != 0 && pr != null) {
                 parent?.requestDisallowInterceptTouchEvent(true)
-                flagOffset = (if (dragLoc == 1) xOf(pr.locIn) else xOf(pr.locOut)) - e.x
-                if (SystemClock.uptimeMillis() - lastFlagTapAt < 350 && lastFlagTapWhich == dragLoc) {
+                flagOffset = when (dragLoc) { 1 -> xOf(pr.locIn); 2 -> xOf(pr.locOut); else -> xOf(dragMarker?.frame ?: 0) } - e.x
+                if (dragLoc != 3 && SystemClock.uptimeMillis() - lastFlagTapAt < 350 && lastFlagTapWhich == dragLoc) {
                     // Double-tap: snap this flag to the nearest bar.
                     if (dragLoc == 1) pr.locIn = min(snap(pr.locIn), pr.locOut - AudioEngine.SR / 10).coerceAtLeast(0)
                     else pr.locOut = max(snap(pr.locOut), pr.locIn + AudioEngine.SR / 10)
@@ -183,9 +185,12 @@ class TimelineView(ctx: Context) : View(ctx) {
                 if (abs(e.x - downX) > slop) flagMoved = true
                 if (flagMoved) {
                     val f = frameAt(e.x + flagOffset)
-                    if (dragLoc == 1) pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10).coerceAtLeast(0)
-                    else pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
-                    val barIdx = floor((if (dragLoc == 1) pr.locIn else pr.locOut) / pr.barFrames).toLong()
+                    when (dragLoc) {
+                        1 -> pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10).coerceAtLeast(0)
+                        2 -> pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
+                        else -> dragMarker?.frame = f.coerceAtLeast(0)
+                    }
+                    val barIdx = floor((when (dragLoc) { 1 -> pr.locIn; 2 -> pr.locOut; else -> dragMarker?.frame ?: 0 }) / pr.barFrames).toLong()
                     if (lastBarCrossed != Long.MIN_VALUE && barIdx != lastBarCrossed) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     }
@@ -200,10 +205,15 @@ class TimelineView(ctx: Context) : View(ctx) {
             if (dragLoc != 0) {
                 if (!flagMoved && e.actionMasked == MotionEvent.ACTION_UP) {
                     lastFlagTapAt = SystemClock.uptimeMillis(); lastFlagTapWhich = dragLoc
+                    // A tap (no drag) on a marker opens its menu.
+                    if (dragLoc == 3) dragMarker?.let { callbacks?.onMarkerTap(it) }
                 }
+                if (dragLoc == 3 && flagMoved) project?.sortMarkers()
                 callbacks?.onLocatorsChanged()
             }
+            consumed = consumed || dragLoc == 3
             dragLoc = 0
+            dragMarker = null
             lastBarCrossed = Long.MIN_VALUE
             parent?.requestDisallowInterceptTouchEvent(false)
         }
@@ -225,6 +235,12 @@ class TimelineView(ctx: Context) : View(ctx) {
     private var lastFlagTapAt = 0L
     private var lastFlagTapWhich = 0
     private var consumed = false
+    private var dragMarker: se.jonsolberg.sideb.project.Marker? = null
+
+    private fun markerNear(x: Float): se.jonsolberg.sideb.project.Marker? {
+        val m = project?.markers?.minByOrNull { abs(xOf(it.frame) - x) } ?: return null
+        return if (abs(xOf(m.frame) - x) < dp(16f)) m else null
+    }
 
     override fun onDraw(c: Canvas) {
         val pr = project ?: return
@@ -313,6 +329,21 @@ class TimelineView(ctx: Context) : View(ctx) {
                     x += 1f
                 }
             }
+            // Volume automation as a thin line over the lane
+            if (tr.autoMode != 0 && !tr.autoVol.isEmpty) {
+                val pts = tr.autoVol.points()
+                p.color = Pal.withAlpha(if (tr.autoMode == 2) Pal.REC else Pal.PLAY, 0.9f)
+                p.strokeWidth = dp(1.5f)
+                fun yOf(db: Float) = y0 + dp(3f) + (1f - FaderView.dbToNorm(db)) * (lh - dp(6f))
+                var px0 = labelW; var py0 = yOf(pts.first().second)
+                for ((f, v) in pts) {
+                    val x = xOf(f).coerceIn(labelW, w); val y = yOf(v)
+                    c.drawLine(px0, py0, x, y, p)
+                    px0 = x; py0 = y
+                }
+                c.drawLine(px0, py0, w, py0, p)
+            }
+
             // Lane header: track number and a record-arm button
             p.style = Paint.Style.FILL
             p.color = Pal.RULER

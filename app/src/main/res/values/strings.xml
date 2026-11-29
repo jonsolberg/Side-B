@@ -273,4 +273,17 @@
     <string name="midi_follow">Start and stop with MIDI start/stop</string>
     <string name="midi_clock">Send MIDI clock and start/stop (sync a drum machine or looper)</string>
     <string name="pedals_note">Any MIDI foot switch over USB or Bluetooth MIDI (CC, note or program change) or a Bluetooth page-turner pedal can control Side B, also with the screen off.</string>
+    <string name="k_cue">CUE</string>
+    <string name="b_auto_off">AUTO</string>
+    <string name="b_auto_read">READ</string>
+    <string name="b_auto_write">WRITE</string>
+    <string name="auto_clear">Clear automation</string>
+    <string name="msg_auto_cleared">Automation cleared on %1$s</string>
+    <string name="marker_snap">Snap to the nearest bar</string>
+    <string name="cue_mix">Cue mix (what you hear while recording)</string>
+    <string name="cue_off">Same as the main mix</string>
+    <string name="cue_phone">The cue mix (set with the CUE knobs)</string>
+    <string name="cue_split">Main mix on outputs 1–2, cue mix on 3–4 (USB interface with 4 outputs)</string>
+    <string name="cue_note">The CUE knob on each strip (MIX page) sets how loud that track is in the cue mix, compared with the main mix. Exports always use the main mix.</string>
+    <string name="msg_cue_split_failed">No USB device with four outputs found – you hear the main mix.</string>
 </resources>

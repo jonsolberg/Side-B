@@ -32,6 +32,21 @@ class TrackState(val index: Int) {
     @Volatile var inputGainDb = 0f
     /** One-knob compressor amount 0..1. */
     @Volatile var comp = 0f
+    /** Level in the cue (headphone) mix, as a gain relative to the main mix: 1 = same. */
+    @Volatile var cue = 1f
+    /** Automation: 0 off, 1 read, 2 write (touch). */
+    @Volatile var autoMode = 0
+    val autoVol = AutoLane()
+    val autoPan = AutoLane()
+    val autoMute = AutoLane(stepped = true)
+    /** Set by the UI while a finger is on the fader / pan knob (for touch-writing). */
+    @Volatile var touchVol = false
+    @Volatile var touchPan = false
+    /** What the live mixer actually used last block (so the UI can show automation moving). */
+    @Volatile var effVolDb = 0f
+    @Volatile var effPan = 0f
+    @Volatile var effMute = false
+    val hasAutomation get() = !autoVol.isEmpty || !autoPan.isEmpty || !autoMute.isEmpty
     lateinit var buffer: TrackBuffer
     /** Virtual takes: the active one is [buffer]; lengths of all takes (the active one's is live). */
     @Volatile var take = 0
@@ -45,6 +60,8 @@ class TrackState(val index: Int) {
         put("reverbSend", reverbSend.toDouble()); put("delaySend", delaySend.toDouble())
         put("mute", mute); put("solo", solo); put("monitor", monitor); put("input", input)
         put("inputGainDb", inputGainDb.toDouble()); put("comp", comp.toDouble())
+        put("cue", cue.toDouble()); put("autoMode", autoMode)
+        put("autoVol", autoVol.toJson()); put("autoPan", autoPan.toJson()); put("autoMute", autoMute.toJson())
         put("length", length)
         put("take", take)
         put("takeLengths", JSONArray().apply { takeLengths.forEachIndexed { k, l -> put(if (k == take) length else l) } })
@@ -67,6 +84,9 @@ class TrackState(val index: Int) {
         input = o.optInt("input", 0)
         inputGainDb = o.optDouble("inputGainDb", 0.0).toFloat()
         comp = o.optDouble("comp", 0.0).toFloat()
+        cue = o.optDouble("cue", 1.0).toFloat()
+        autoMode = o.optInt("autoMode", 0)
+        autoVol.fromJson(o.optJSONArray("autoVol")); autoPan.fromJson(o.optJSONArray("autoPan")); autoMute.fromJson(o.optJSONArray("autoMute"))
         takeLengths.clear()
         val tl = o.optJSONArray("takeLengths")
         if (tl != null && tl.length() > 0) for (k in 0 until tl.length()) takeLengths.add(tl.optInt(k, 0))

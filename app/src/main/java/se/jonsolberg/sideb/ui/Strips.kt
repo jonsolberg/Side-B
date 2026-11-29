@@ -69,6 +69,8 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     val input = PillButton(ctx, "IN 1", Pal.BLUE, 10f)
     private val pan = knob(ctx, ctx.getString(R.string.k_pan), Fmt.nPan, 0f, Fmt::pan, true, color) { v -> t?.pan = v; cb.onTrackChanged() }
     private val rev = knob(ctx, ctx.getString(R.string.k_reverb), Fmt.nLin, 0f, Fmt::pct, false, color) { v -> t?.reverbSend = v; cb.onTrackChanged() }
+    private val cue = knob(ctx, ctx.getString(R.string.k_cue), Pair({ v: Float -> v / 1.5f }, { n: Float -> (n * 1.5f).let { if (kotlin.math.abs(it - 1f) < 0.04f) 1f else it } }),
+        1f, Fmt::pct, false, color) { v -> t?.cue = v; cb.onTrackChanged() }
     private val dly = knob(ctx, ctx.getString(R.string.k_delay), Fmt.nLin, 0f, Fmt::pct, false, color) { v -> t?.delaySend = v; cb.onTrackChanged() }
     private val hi = knob(ctx, ctx.getString(R.string.k_high), Fmt.nEq, 0f, Fmt::db, true, color) { v -> t?.eqHigh = v; cb.onTrackChanged() }
     private val mid = knob(ctx, ctx.getString(R.string.k_mid), Fmt.nEq, 0f, Fmt::db, true, color) { v -> t?.eqMid = v; cb.onTrackChanged() }
@@ -84,6 +86,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     private val mute = PillButton(ctx, "M", Pal.YELLOW, 11f)
     private val solo = PillButton(ctx, "S", Pal.PLAY, 11f)
     private val mon = PillButton(ctx, ctx.getString(R.string.b_mon), Pal.BLUE, 9f)
+    private val auto = PillButton(ctx, ctx.getString(R.string.b_auto_off), Pal.PLAY, 9f)
 
     init {
         orientation = VERTICAL
@@ -121,7 +124,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))
 
         mixPage.orientation = VERTICAL
-        mixPage.addView(pan); mixPage.addView(rev); mixPage.addView(dly)
+        mixPage.addView(pan); mixPage.addView(rev); mixPage.addView(dly); mixPage.addView(cue)
         eqPage.orientation = VERTICAL
         eqPage.addView(hi); eqPage.addView(mid); eqPage.addView(freq); eqPage.addView(lo); eqPage.addView(comp)
         lowCut.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.lowCut = !tr.lowCut; lowCut.checked = tr.lowCut; cb.onTrackChanged() }
@@ -148,6 +151,10 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         row2.addView(mon, LayoutParams(0, ctx.dpi(32f), 1f))
         addView(row1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(row2, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(auto, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(30f)))
+        auto.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.autoMode = (tr.autoMode + 1) % 3; refreshButtons(); cb.onTrackChanged() }
+        fader.onTouchState = { on -> t?.touchVol = on }
+        pan.onTouchState = { on -> t?.touchPan = on }
 
         rec.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.armed = !tr.armed; refreshButtons(); cb.onTrackChanged() }
         mute.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.mute = !tr.mute; refreshButtons(); cb.onTrackChanged() }
@@ -163,7 +170,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     fun bind(track: TrackState) {
         t = track
         name.text = track.name
-        pan.setValue(track.pan); rev.setValue(track.reverbSend); dly.setValue(track.delaySend)
+        pan.setValue(track.pan); rev.setValue(track.reverbSend); dly.setValue(track.delaySend); cue.setValue(track.cue)
         hi.setValue(track.eqHigh); mid.setValue(track.eqMid); freq.setValue(track.eqMidFreq); lo.setValue(track.eqLow); comp.setValue(track.comp)
         lowCut.checked = track.lowCut
         fader.setDb(track.volumeDb)
@@ -177,12 +184,25 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         mute.checked = tr.mute
         solo.checked = tr.solo
         mon.checked = tr.monitor
+        auto.text = context.getString(when (tr.autoMode) { 1 -> R.string.b_auto_read; 2 -> R.string.b_auto_write; else -> R.string.b_auto_off })
+        auto.onColor = if (tr.autoMode == 2) Pal.REC else Pal.PLAY
+        auto.checked = tr.autoMode != 0
+        auto.invalidate()
         name.text = tr.name
     }
 
     fun setInputLabel(text: String) { if (input.text != text) { input.text = text; input.requestLayout(); input.invalidate() } }
 
     fun setRecBlink(b: Boolean) { rec.blink = b; if (b) rec.invalidate() }
+
+    /** While the tape plays, fader and pan follow the automation (unless you're holding them). */
+    fun followAutomation(playing: Boolean) {
+        val tr = t ?: return
+        if (!playing || tr.autoMode == 0) return
+        if (!tr.autoVol.isEmpty && !fader.isDragging && kotlin.math.abs(fader.db - tr.effVolDb) > 0.05f) fader.setDb(tr.effVolDb)
+        if (!tr.autoPan.isEmpty && !pan.isDragging && kotlin.math.abs(pan.value - tr.effPan) > 0.005f) pan.setValue(tr.effPan)
+        if (tr.autoMode == 1 && !tr.autoMute.isEmpty && mute.checked != tr.effMute) mute.checked = tr.effMute
+    }
 }
 
 /** The master section: effect returns and the master fader. */

@@ -155,6 +155,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         Studio.ui = java.lang.ref.WeakReference(this)
         engine.listener = this
         engine.sendClock = prefs.getBoolean("midiClock", false)
+        engine.outMode = prefs.getInt("outMode", 0)
         engine.start()
     }
 
@@ -701,6 +702,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             s.meter.update(0, e.trackPeak[i]); e.trackPeak[i] = 0f
             s.meter.invalidate()
             s.setRecBlink(p.tracks[i].armed && !e.recording)
+            s.followAutomation(e.playing)
         }
         master.meter.update(0, e.masterPeak[0]); master.meter.update(1, e.masterPeak[1])
         e.masterPeak[0] = 0f; e.masterPeak[1] = 0f
@@ -763,6 +765,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     }
 
     override fun onLaneLongPress(track: Int) = Dialogs.trackMenu(this, track)
+
+    override fun onMarkerTap(marker: se.jonsolberg.sideb.project.Marker) = Dialogs.markerMenu(this, marker)
 
     override fun onArmToggle(track: Int) {
         val t = project?.tracks?.get(track) ?: return

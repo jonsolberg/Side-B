@@ -249,6 +249,10 @@ object Dialogs {
                 start(a, i, MainActivity.REQ_IMPORT_AUDIO)
             },
             Item(a.getString(R.string.bounce_here)) { bounce(a, track) },
+            Item(a.getString(R.string.auto_clear)) {
+                t.autoVol.clear(); t.autoPan.clear(); t.autoMute.clear()
+                a.timeline.invalidate(); a.saveSoon(); a.toast(a.getString(R.string.msg_auto_cleared, t.name))
+            },
             Item(a.getString(R.string.clear_track)) {
                 a.builder().setTitle(R.string.clear_track)
                     .setMessage(a.getString(R.string.clear_track_msg, t.name))
@@ -501,18 +505,25 @@ object Dialogs {
             val ms = m.frame * 1000 / AudioEngine.SR
             String.format(java.util.Locale.US, "%s   %d:%02d.%d", m.name, ms / 60000, (ms / 1000) % 60, (ms / 100) % 10)
         }.toTypedArray()
-        a.builder().setTitle(R.string.title_markers).setItems(labels) { _, which ->
-            val m = list[which]
-            a.builder().setTitle(m.name).setItems(arrayOf(a.getString(R.string.go_to), a.getString(R.string.rename),
-                a.getString(R.string.marker_move_here), a.getString(R.string.delete))) { _, w ->
-                when (w) {
-                    0 -> a.engine.locate(m.frame)
-                    1 -> a.prompt(R.string.rename, m.name) { m.name = it; a.timeline.invalidate(); a.saveSoon() }
-                    2 -> { m.frame = a.engine.position.coerceAtLeast(0); p.sortMarkers(); a.timeline.invalidate(); a.saveSoon() }
-                    3 -> { p.markers.remove(m); a.timeline.invalidate(); a.saveSoon() }
-                }
-            }.show()
-        }.setNegativeButton(R.string.close, null).show()
+        a.builder().setTitle(R.string.title_markers).setItems(labels) { _, which -> markerMenu(a, list[which]) }
+            .setNegativeButton(R.string.close, null).show()
+    }
+
+    /** Quick edit for one marker (also opened by tapping its flag on the ruler). */
+    fun markerMenu(a: MainActivity, m: se.jonsolberg.sideb.project.Marker) {
+        val p = a.project ?: return
+        val ms = m.frame * 1000 / AudioEngine.SR
+        val title = String.format(java.util.Locale.US, "%s · %d:%02d.%d", m.name, ms / 60000, (ms / 1000) % 60, (ms / 100) % 10)
+        a.builder().setTitle(title).setItems(arrayOf(a.getString(R.string.go_to), a.getString(R.string.rename),
+            a.getString(R.string.marker_move_here), a.getString(R.string.marker_snap), a.getString(R.string.delete))) { _, w ->
+            when (w) {
+                0 -> a.engine.locate(m.frame)
+                1 -> a.prompt(R.string.rename, m.name) { m.name = it; a.timeline.invalidate(); a.saveSoon() }
+                2 -> { m.frame = a.engine.position.coerceAtLeast(0); p.sortMarkers(); a.timeline.invalidate(); a.saveSoon() }
+                3 -> { m.frame = a.timeline.snap(m.frame); p.sortMarkers(); a.timeline.invalidate(); a.saveSoon() }
+                4 -> { p.markers.remove(m); a.timeline.invalidate(); a.saveSoon() }
+            }
+        }.show()
     }
 
     fun bounce(a: MainActivity, target: Int?) {
@@ -708,6 +719,13 @@ object Dialogs {
         a.note(box, a.getString(R.string.latency_note))
         refreshLat()
 
+        a.header(box, R.string.cue_mix)
+        a.radios(box, listOf(a.getString(R.string.cue_off), a.getString(R.string.cue_phone), a.getString(R.string.cue_split)),
+            a.prefs.getInt("outMode", 0)) {
+            a.prefs.edit().putInt("outMode", it).apply(); e.outMode = it
+            if (it == 2) a.handler.postDelayed({ if (e.cueSplitFailed) a.toast(a.getString(R.string.msg_cue_split_failed)) }, 1500)
+        }
+        a.note(box, a.getString(R.string.cue_note))
         a.header(box, R.string.pedals_midi)
         val names = Studio.midi.deviceNames
         a.note(box, if (names.isEmpty()) a.getString(R.string.midi_none) else a.getString(R.string.midi_devices, names.joinToString(", ")))
