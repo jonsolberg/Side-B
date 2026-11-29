@@ -100,6 +100,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     // ======================= Lifecycle =======================
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Lang.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (BuildConfig.DEBUG) intent?.getStringExtra("theme")?.let { prefs.edit().putString("theme", it).commit() }

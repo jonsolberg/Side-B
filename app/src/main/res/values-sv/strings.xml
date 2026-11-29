@@ -153,4 +153,6 @@
     <string name="manual_button">MANUAL</string>
     <string name="manual_title">Manual för Side B</string>
     <string name="track_menu_hint">Spårmeny: redo, byt namn, ingång, importera, mixa ner, töm</string>
+    <string name="language">Språk</string>
+    <string name="lang_auto">Automatiskt (som telefonen)</string>
 </resources>

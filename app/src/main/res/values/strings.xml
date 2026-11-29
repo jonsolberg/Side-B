@@ -197,4 +197,6 @@
     <string name="manual_button">MANUAL</string>
     <string name="manual_title">Side B manual</string>
     <string name="track_menu_hint">Track menu: arm, rename, input, import, bounce, clear</string>
+    <string name="language">Language</string>
+    <string name="lang_auto">Automatic (follows the phone)</string>
 </resources>

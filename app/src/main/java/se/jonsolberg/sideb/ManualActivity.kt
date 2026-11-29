@@ -31,6 +31,8 @@ class ManualActivity : Activity() {
     private lateinit var web: WebView
     private var lang = "en"
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Lang.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
         val mode = prefs.getString("theme", "auto")
@@ -39,7 +41,7 @@ class ManualActivity : Activity() {
         Pal.apply(dark)
         setTheme(if (dark) R.style.Theme_SideB else R.style.Theme_SideB_Light)
         super.onCreate(savedInstanceState)
-        lang = savedInstanceState?.getString("lang") ?: if (Locale.getDefault().language == "sv") "sv" else "en"
+        lang = savedInstanceState?.getString("lang") ?: if (Lang.shown(this) == "sv") "sv" else "en"
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL

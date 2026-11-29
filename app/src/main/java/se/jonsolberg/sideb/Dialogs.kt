@@ -422,6 +422,13 @@ object Dialogs {
             a.saveNow()
             a.recreate()
         }
+        a.header(box, R.string.language)
+        val langs = listOf("", "sv", "en")
+        a.radios(box, listOf(a.getString(R.string.lang_auto), "Svenska", "English"), langs.indexOf(Lang.current(a)).coerceAtLeast(0)) {
+            dlg?.dismiss()
+            a.saveNow()
+            Lang.set(a, langs[it])
+        }
         a.header(box, R.string.input)
         val prefs = listOf(AudioEngine.INPUT_AUTO, AudioEngine.INPUT_MIC, AudioEngine.INPUT_USB)
         a.radios(box, listOf(a.getString(R.string.input_auto), a.getString(R.string.input_mic), a.getString(R.string.input_usb)),
