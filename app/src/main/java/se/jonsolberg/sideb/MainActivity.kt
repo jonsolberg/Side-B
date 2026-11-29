@@ -282,6 +282,9 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "settings" -> Dialogs.settings(this)
                 "input" -> Dialogs.inputPick(this, 0)
                 "markers" -> Dialogs.markers(this)
+                "takes" -> Dialogs.takes(this, 2)
+                "edit" -> Dialogs.editRange(this, 2)
+                "pedals" -> Dialogs.pedals(this)
                 "about" -> Dialogs.about(this)
             }
         }, 2500)
