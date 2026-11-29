@@ -7,6 +7,13 @@ or with the phone's microphone when you want to sing an idea.
 
 Everything runs on the phone – no accounts, no network, no ads.
 
+<p align="center">
+  <img src="docs/screenshot-main.png" width="200" alt="The tape with four tracks, locators and the transport">
+  <img src="docs/screenshot-eq.png" width="200" alt="The mixer on the EQ page, playing">
+  <img src="docs/screenshot-fx.png" width="200" alt="Reverb and delay settings">
+  <img src="docs/screenshot-export.png" width="200" alt="Export: mix, separate tracks or a project backup">
+</p>
+
 ## Features
 
 - **Four tracks**, 48 kHz / 32-bit float, up to 30 minutes per track, stored on disk (not in memory)
@@ -54,6 +61,9 @@ Requires Android 8.0 or later. USB recording needs a phone with USB host (OTG) s
 
 Push to GitHub – the workflow builds the APK and publishes `SideB.apk` on the `apk` branch and as a release.
 Or open the folder in Android Studio and choose *Build → Build APK(s)*.
+
+The screenshots come from pushing to the `screenshots` branch: a workflow runs the debug build in an
+Android emulator with a synthesized demo song and commits the captures to that branch.
 
 Release builds are signed with the key in the repository secrets `SIGNING_KEYSTORE_B64`,
 `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. Without them the workflow
