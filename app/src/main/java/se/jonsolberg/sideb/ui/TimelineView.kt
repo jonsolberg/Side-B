@@ -90,7 +90,12 @@ class TimelineView(ctx: Context) : View(ctx) {
                 return true
             }
             // A tap on the ruler jumps to the nearest bar line; a tap on the tape goes exactly there.
-            callbacks?.onLocate(if (e.y < rulerH) snap(frameAt(e.x)) else frameAt(e.x))
+            if (e.y < rulerH) {
+                // On the ruler: a marker nearby wins, otherwise the nearest bar line.
+                val m = project?.markers?.minByOrNull { abs(xOf(it.frame) - e.x) }
+                if (m != null && abs(xOf(m.frame) - e.x) < dp(16f)) callbacks?.onLocate(m.frame)
+                else callbacks?.onLocate(snap(frameAt(e.x)))
+            } else callbacks?.onLocate(frameAt(e.x))
             return true
         }
 
@@ -349,6 +354,24 @@ class TimelineView(ctx: Context) : View(ctx) {
             }
             b += step
         }
+        // Markers: a small diamond on the ruler, a faint line down the tape and the name
+        t.textSize = dp(9f)
+        for (m in pr.markers) {
+            val x = xOf(m.frame)
+            if (x < labelW - dp(4f) || x > w + dp(4f)) continue
+            p.color = Pal.withAlpha(Pal.BLUE, 0.35f)
+            p.strokeWidth = dp(1f)
+            c.drawLine(x, rh, x, height.toFloat(), p)
+            p.color = Pal.BLUE
+            path.reset()
+            val my = rh - dp(5f)
+            path.moveTo(x, my - dp(5f)); path.lineTo(x + dp(4f), my); path.lineTo(x, my + dp(5f)); path.lineTo(x - dp(4f), my); path.close()
+            p.style = Paint.Style.FILL
+            c.drawPath(path, p)
+            t.color = Pal.BLUE
+            c.drawText(m.name, x + dp(5f), dp(9f), t)
+        }
+
         // Locator flags
         drawFlag(c, xi, regionColor, true)
         drawFlag(c, xo, regionColor, false)

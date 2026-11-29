@@ -199,4 +199,37 @@
     <string name="track_menu_hint">Track menu: arm, rename, input, import, bounce, clear</string>
     <string name="language">Language</string>
     <string name="lang_auto">Automatic (follows the phone)</string>
+    <string name="k_comp">COMP</string>
+    <string name="b_limit">LIMIT</string>
+    <string name="b_tuner">TUNER</string>
+    <string name="b_mark">MARK</string>
+    <string name="menu_tuner">Tuner</string>
+    <string name="menu_markers">Markers…</string>
+    <string name="speed_normal">SPEED</string>
+    <string name="speed_sub">%1$s semitones · %2$s BPM</string>
+    <string name="semitone_down">−1 SEMITONE</string>
+    <string name="semitone_up">+1 SEMITONE</string>
+    <string name="reset">Reset</string>
+    <string name="speed_note">Varispeed, like the pitch control on a tape portastudio: the whole tape plays faster or slower and higher or lower. Record a part slowed down and it comes back up to speed at normal playback. Exports and bounces are always made at normal speed.</string>
+    <string name="title_speed">Varispeed</string>
+    <string name="title_tuner">Tuner</string>
+    <string name="tuner_note">Play one string at a time. Pick the input your instrument comes in on. Tuned to A = 440 Hz.</string>
+    <string name="marker_n">Marker %1$d</string>
+    <string name="msg_marker_added">Added %1$s</string>
+    <string name="msg_no_markers">No markers yet – tap MARK to add one at the playhead.</string>
+    <string name="title_markers">Markers</string>
+    <string name="go_to">Go to</string>
+    <string name="marker_move_here">Move here (to the playhead)</string>
+    <string name="input_trim">Input level (trim)</string>
+    <string name="input_trim_note">Raises or lowers the input before it is recorded and monitored. Aim for the meter to peak in the yellow.</string>
+    <string name="transport">Transport</string>
+    <string name="auto_return">Return to where playback started when you stop</string>
+    <string name="auto_return_note">Handy for doing several takes of the same part: stop, and you are back at the start, ready to go again.</string>
+    <string name="keep_screen">Keep the screen on</string>
+    <string name="keep_always">Always while Side B is open</string>
+    <string name="keep_playing">Only while the tape is running</string>
+    <string name="keep_never">Never (follow the phone)</string>
+    <string name="export_normalize">Normalise (loudest peak to −0.3 dB)</string>
+    <string name="export_fade_in">Fade in (1 s)</string>
+    <string name="export_fade_out">Fade out at the end (3 s)</string>
 </resources>

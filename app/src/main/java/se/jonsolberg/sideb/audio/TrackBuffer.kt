@@ -81,6 +81,21 @@ class TrackBuffer(val file: File, initialLength: Int = 0, val withPeaks: Boolean
         }
     }
 
+    /** Reads n samples starting at fractional position [start], stepping [rate] frames per sample (varispeed). */
+    fun readInterp(start: Double, rate: Double, dst: FloatArray, n: Int) {
+        val b = buf
+        val len = length
+        var pos = start
+        for (k in 0 until n) {
+            val i0 = kotlin.math.floor(pos).toLong()
+            val fr = (pos - i0).toFloat()
+            val a = if (i0 >= 0 && i0 < len) b.get(i0.toInt()) else 0f
+            val c = if (i0 + 1 >= 0 && i0 + 1 < len) b.get((i0 + 1).toInt()) else 0f
+            dst[k] = a + (c - a) * fr
+            pos += rate
+        }
+    }
+
     fun canWrite(i: Int) = i in 0 until MAX_FRAMES
 
     fun write(i: Int, v: Float) {

@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -80,13 +81,27 @@ class AudioEngine(private val ctx: Context) : InputSource {
     @Volatile var inputIsUsb = false; private set
     @Volatile var inputFailed = false; private set
     @Volatile var outputOk = true; private set
-    @Volatile var undoEdit: Edit? = null; private set
-    @Volatile var redoEdit: Edit? = null; private set
+    private val undoStack = ArrayDeque<Edit>()
+    private val redoStack = ArrayDeque<Edit>()
+    val undoEdit: Edit? get() = synchronized(undoStack) { undoStack.lastOrNull() }
+    val redoEdit: Edit? get() = synchronized(undoStack) { redoStack.lastOrNull() }
+    val undoDepth: Int get() = synchronized(undoStack) { undoStack.size }
+
+    /** Exact tape position; [position] is its whole-frame part (varispeed moves in fractions). */
+    private var posD = 0.0
+    /** Where the last play/record started, for autoreturn. */
+    @Volatile var playStart = 0L; private set
+    @Volatile var autoReturn = false
 
     // Settings (set from the UI)
     @Volatile var inputPref = INPUT_AUTO
     @Volatile var latencyAuto = true
     @Volatile var manualLatencyMs = 0f
+
+    /** Input channel fed to the tuner (TrackState.INPUT_SUM for 1+2), or -1 when the tuner is closed. */
+    @Volatile var tunerInput = -1
+    val tunerRing = FloatArray(16384)
+    @Volatile var tunerWrite = 0
 
     val trackPeak = FloatArray(TrackState.TRACKS)
     val inputPeak = FloatArray(MAX_IN)
@@ -134,6 +149,12 @@ class AudioEngine(private val ctx: Context) : InputSource {
     private val click = Click(SR)
     private var take: Edit? = null
     private var takeLatency = 0
+    /** Still writing the fade-out of a manual punch-out, up to this tape frame. */
+    private var fadeOutEdge = Long.MIN_VALUE
+    private var writing = false
+    private val carryP = DoubleArray(TrackState.TRACKS) { Double.NaN }
+    private val carryX = FloatArray(TrackState.TRACKS)
+    private val inGain = FloatArray(TrackState.TRACKS) { 1f }
     private var wrapped = false
     private var journalCounter = 0
     private var idleFrames = Int.MAX_VALUE / 2
@@ -179,7 +200,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         clearHistory()
         val old = project
         project = p
-        position = 0
+        setPos(0.0)
         mixer.reset()
         main.post { onSwitched(old) }
         notifyTransport()
@@ -187,15 +208,26 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     /** With LOOP on, playing from OUT or later starts at IN, so only the loop plays. */
     private fun toLoopStart(p: Project) {
-        if (p.loop && p.locOut > p.locIn && position >= p.locOut) position = p.locIn
+        if (p.loop && p.locOut > p.locIn && position >= p.locOut) setPos(p.locIn.toDouble())
+    }
+
+    private fun setPos(d: Double) {
+        posD = d
+        position = floor(d).toLong()
+        carryP.fill(Double.NaN)
+    }
+
+    private fun startPlaying() {
+        playing = true
+        wrapped = false
+        playStart = position
     }
 
     fun play() = post {
         val p = project
         if (!busy && !playing && p != null) {
             toLoopStart(p)
-            playing = true
-            wrapped = false
+            startPlaying()
             notifyTransport()
         }
     }
@@ -204,21 +236,22 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     fun togglePlay() = post {
         val p = project
-        if (playing) stopInternal() else if (!busy && p != null) { toLoopStart(p); playing = true; wrapped = false; notifyTransport() }
+        if (playing) stopInternal() else if (!busy && p != null) { toLoopStart(p); startPlaying(); notifyTransport() }
     }
 
     fun record() = post { cmdRecord() }
 
     fun locate(frame: Long) = post {
-        if (recording) { finishTake(); recording = false }
-        position = max(0L, frame)
+        if (recording || writing) { finishTake(); recording = false }
+        setPos(max(0L, frame).toDouble())
         wrapped = false
+        if (playing) playStart = position
         notifyTransport()
     }
 
     fun nudge(frames: Long) = post {
         if (recording) return@post
-        position = max(0L, position + frames)
+        setPos(max(0L, position + frames).toDouble())
         notifyTransport()
     }
 
@@ -248,16 +281,17 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     fun newJournal(p: Project, track: Int): Journal = Journal(File(p.undoDir, "j${journalCounter++}_$track.f32"))
 
-    /** Called from jobs: registers a finished edit as the one to undo. */
+    /** Called from jobs (or the engine): registers a finished edit on the undo history. */
     fun pushEdit(e: Edit) {
-        undoEdit?.dispose(); redoEdit?.dispose()
-        undoEdit = e; redoEdit = null
+        synchronized(undoStack) {
+            undoStack.addLast(e)
+            while (undoStack.size > 25) undoStack.removeFirst().dispose()
+            redoStack.forEach { it.dispose() }
+            redoStack.clear()
+        }
     }
 
-    /** Call inside runJob. */
-    fun undoNow() {
-        val p = project ?: return
-        val e = undoEdit ?: return
+    private fun applyEdit(p: Project, e: Edit): Edit {
         val r = Edit(e.label)
         for ((i, j) in e.journals) {
             val nj = newJournal(p, i)
@@ -265,23 +299,29 @@ class AudioEngine(private val ctx: Context) : InputSource {
             r.journals[i] = nj
         }
         e.dispose()
-        undoEdit = null
-        redoEdit = r
+        return r
+    }
+
+    /** Call inside runJob. */
+    fun undoNow() {
+        val p = project ?: return
+        val e = synchronized(undoStack) { undoStack.removeLastOrNull() } ?: return
+        val r = applyEdit(p, e)
+        synchronized(undoStack) { redoStack.addLast(r) }
     }
 
     /** Call inside runJob. */
     fun redoNow() {
         val p = project ?: return
-        val e = redoEdit ?: return
-        val u = Edit(e.label)
-        for ((i, j) in e.journals) {
-            val nj = newJournal(p, i)
-            j.applyTo(p.tracks[i].buffer, nj)
-            u.journals[i] = nj
-        }
-        e.dispose()
-        redoEdit = null
-        undoEdit = u
+        val e = synchronized(undoStack) { redoStack.removeLastOrNull() } ?: return
+        val u = applyEdit(p, e)
+        synchronized(undoStack) { undoStack.addLast(u) }
+    }
+
+    /** Forget the undo history (e.g. when the audio a journal points at is swapped out). */
+    fun clearHistoryNow() = synchronized(undoStack) {
+        undoStack.forEach { it.dispose() }; redoStack.forEach { it.dispose() }
+        undoStack.clear(); redoStack.clear()
     }
 
     // ======================= Engine thread =======================
@@ -306,22 +346,25 @@ class AudioEngine(private val ctx: Context) : InputSource {
 
     private fun clearHistory() {
         take?.dispose(); take = null
-        undoEdit?.dispose(); redoEdit?.dispose()
-        undoEdit = null; redoEdit = null
+        writing = false
+        clearHistoryNow()
     }
 
     private fun stopInternal() {
-        if (recording) finishTake()
+        if (recording || writing) finishTake()
         recording = false
         if (playing) {
             playing = false
-            if (position < 0) position = max(0L, recStart)
+            if (position < 0) setPos(max(0L, recStart).toDouble())
+            if (autoReturn) setPos(playStart.coerceAtLeast(0).toDouble())
             idleFrames = 0
         }
         notifyTransport()
     }
 
     private fun finishTake() {
+        writing = false
+        fadeOutEdge = Long.MIN_VALUE
         val t = take ?: return
         take = null
         if (t.journals.values.any { !it.isEmpty }) {
@@ -334,8 +377,14 @@ class AudioEngine(private val ctx: Context) : InputSource {
         val p = project ?: return
         if (busy) return
         if (recording) {
-            finishTake(); recording = false; notifyTransport(); return
+            recording = false
+            if (playing && writing) {
+                // Keep writing a few ms while fading out, then finish the take.
+                fadeOutEdge = floor(posD - takeLatency * p.speed).toLong()
+            } else finishTake()
+            notifyTransport(); return
         }
+        if (writing) finishTake()
         micCheckedAt = -10_000L
         if (!hasMic()) { message(R.string.msg_no_mic_permission); return }
         var armed = p.tracks.filter { it.armed }
@@ -353,11 +402,14 @@ class AudioEngine(private val ctx: Context) : InputSource {
         wrapped = false
         if (!playing) toLoopStart(p)
         recStart = position
+        carryP.fill(Double.NaN)
         if (!playing) {
-            if (!p.punch && p.countInBars > 0) position -= (p.barFrames * p.countInBars).roundToLong()
-            playing = true
+            startPlaying()
+            playStart = recStart
+            if (!p.punch && p.countInBars > 0) setPos(position - (p.barFrames * p.countInBars))
         }
         recording = true
+        writing = true
         notifyTransport()
     }
 
@@ -379,7 +431,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
             }
             val p = project
             val now = SystemClock.elapsedRealtime()
-            val wantInput = hasMic() && (calib != null || recording || (p != null && p.tracks.any { it.armed }))
+            val wantInput = hasMic() && (calib != null || recording || tunerInput >= 0 || (p != null && p.tracks.any { it.armed }))
             if (reopenInput) { reopenInput = false; closeInput(); nextInputTry = 0 }
             if (wantInput && rec == null && now >= nextInputTry) openInput()
             if (!wantInput && rec != null) closeInput()
@@ -427,24 +479,28 @@ class AudioEngine(private val ctx: Context) : InputSource {
     }
 
     private fun processBlock(p: Project) {
+        val rate = if (playing) p.speed.toDouble().coerceIn(0.5, 2.0) else 1.0
+        for (t in p.tracks) inGain[t.index] = dbToGain(t.inputGainDb).let { if (t.inputGainDb <= -60f) 0f else it }
+        feedTuner()
         var done = 0
         while (done < BLOCK) {
             var n = BLOCK - done
             val loopOn = playing && p.loop && p.locOut > p.locIn
             // LOOP switched on while playing past OUT: jump back to IN.
-            if (loopOn && position >= p.locOut) { position = p.locIn; wrapped = true }
-            if (loopOn && position < p.locOut) {
-                val toEnd = p.locOut - position
-                if (toEnd < n) n = toEnd.toInt()
+            if (loopOn && posD >= p.locOut) { setPos(p.locIn.toDouble()); wrapped = true }
+            if (loopOn && posD < p.locOut) {
+                val toEnd = ceil((p.locOut - posD) / rate).toInt()
+                if (toEnd in 1 until n) n = toEnd
             }
-            segment(p, done, n)
+            segment(p, done, n, rate)
             if (playing) {
-                position += n
-                if (loopOn && position >= p.locOut && position - n < p.locOut) {
-                    position = p.locIn
+                posD += n * rate
+                position = floor(posD).toLong()
+                if (loopOn && posD >= p.locOut) {
+                    setPos(p.locIn.toDouble())
                     wrapped = true
                 }
-                if (position >= TrackBuffer.MAX_FRAMES) { stopInternal() }
+                if (position >= TrackBuffer.MAX_FRAMES) stopInternal()
             }
             done += n
         }
@@ -463,9 +519,28 @@ class AudioEngine(private val ctx: Context) : InputSource {
         if (pr > masterPeak[1]) masterPeak[1] = pr
     }
 
-    private fun segment(p: Project, off: Int, n: Int) {
+    private fun feedTuner() {
+        val ch = tunerInput
+        if (ch < 0 || inCh == 0) return
+        var w = tunerWrite
+        val ring = tunerRing
+        for (i in 0 until BLOCK) {
+            val base = i * inCh
+            ring[w] = when {
+                ch == TrackState.INPUT_SUM -> if (inCh >= 2) (inBuf[base] + inBuf[base + 1]) * 0.5f else inBuf[base]
+                ch < inCh -> inBuf[base + ch]
+                else -> inBuf[base]
+            }
+            w = (w + 1) and (ring.size - 1)
+        }
+        tunerWrite = w
+    }
+
+    private val fadeFrames = SR / 200 // 5 ms crossfades at punch edges
+
+    private fun segment(p: Project, off: Int, n: Int, rate: Double) {
         inOffset = off
-        mixer.render(p, position, n, segL, segR, tape = playing, input = this, peaks = trackPeak)
+        mixer.render(p, posD, rate, n, segL, segR, tape = playing, input = this, peaks = trackPeak)
 
         // Armed tracks show their input level
         if (rec != null) {
@@ -476,28 +551,36 @@ class AudioEngine(private val ctx: Context) : InputSource {
             }
         }
 
-        // Recording
+        // Recording: the input is laid onto the tape at its (latency-corrected, varispeed-scaled) position,
+        // interpolated between input samples, with short crossfades at the edges.
         val tk = take
-        if (recording && playing && tk != null) {
-            val lat = takeLatency
+        if (writing && playing && tk != null) {
+            val lat = takeLatency * rate
             for ((ti, j) in tk.journals) {
                 val t = p.tracks[ti]
                 if (!t.armed) continue
                 val b = t.buffer
+                var pPrev = carryP[ti]
+                var xPrev = carryX[ti]
                 for (i in 0 until n) {
-                    val dst = position + i - lat
-                    if (dst < recStart) continue
-                    if (wrapped && p.loop && dst < p.locIn) continue
-                    if (p.punch && (dst < p.locIn || dst >= p.locOut)) continue
-                    if (dst >= TrackBuffer.MAX_FRAMES) continue
-                    val di = dst.toInt()
-                    j.saveOne(b, di)
-                    b.write(di, inputSample(t, off + i))
+                    val pt = posD + i * rate - lat
+                    val x = inputSample(t, off + i)
+                    if (!pPrev.isNaN() && pt > pPrev) {
+                        var k = ceil(pPrev).toLong()
+                        while (k < pt) {
+                            val v = xPrev + (x - xPrev) * ((k - pPrev) / (pt - pPrev)).toFloat()
+                            writeTape(p, b, j, k, v)
+                            k++
+                        }
+                    }
+                    pPrev = pt; xPrev = x
                 }
+                carryP[ti] = pPrev; carryX[ti] = xPrev
             }
+            if (fadeOutEdge != Long.MIN_VALUE && posD - lat > fadeOutEdge + fadeFrames) finishTake()
         }
 
-        // Metronome
+        // Metronome (follows the tape, so it speeds up with varispeed like everything else)
         val countIn = recording && position < recStart
         val clickOn = countIn || (playing && (p.clickMode == 2 || (p.clickMode == 1 && recording)))
         val beat = p.beatFrames
@@ -505,9 +588,9 @@ class AudioEngine(private val ctx: Context) : InputSource {
         for (i in 0 until n) {
             var l = segL[i]; var r = segR[i]
             if (clickOn && lvl > 0f) {
-                val f = position + i
+                val f = floor(posD + i * rate).toLong()
                 val b = floor(f / beat).toLong()
-                val offInBeat = (f - (b * beat).roundToLong()).toInt()
+                val offInBeat = ((f - (b * beat).roundToLong()) / rate).toInt()
                 if (offInBeat >= 0 && offInBeat < click.normal.size) {
                     val accent = Math.floorMod(b, p.beatsPerBar.toLong()) == 0L
                     val s = (if (accent) click.accent[offInBeat] else click.normal[offInBeat]) * lvl
@@ -519,15 +602,40 @@ class AudioEngine(private val ctx: Context) : InputSource {
         }
     }
 
+    /** Writes one recorded sample onto the tape, honouring punch/loop ranges and fading at the edges. */
+    private fun writeTape(p: Project, b: TrackBuffer, j: Journal, k: Long, v: Float) {
+        if (k < recStart || k >= TrackBuffer.MAX_FRAMES) return
+        if (wrapped && p.loop && k < p.locIn) return
+        var w = 1f
+        // fade in from where this pass starts
+        val start = if (p.punch || wrapped) max(recStart, p.locIn) else recStart
+        if (k < start) return
+        if (k - start < fadeFrames) w = (k - start + 1).toFloat() / fadeFrames
+        if (p.punch) {
+            if (k >= p.locOut + fadeFrames) return
+            if (k >= p.locOut) w = minOf(w, (p.locOut + fadeFrames - k).toFloat() / fadeFrames)
+        }
+        if (fadeOutEdge != Long.MIN_VALUE) {
+            if (k >= fadeOutEdge + fadeFrames) return
+            if (k >= fadeOutEdge) w = minOf(w, (fadeOutEdge + fadeFrames - k).toFloat() / fadeFrames)
+        }
+        if (w <= 0f) return
+        val di = k.toInt()
+        j.saveOne(b, di)
+        val old = b.get(di)
+        b.write(di, if (w >= 1f) v else old + (v - old) * w)
+    }
+
     private fun inputSample(t: TrackState, frame: Int): Float {
         val ch = inCh
         if (ch == 0) return 0f
         val base = frame * ch
-        return when {
+        val x = when {
             t.input == TrackState.INPUT_SUM -> if (ch >= 2) (inBuf[base] + inBuf[base + 1]) * 0.5f else inBuf[base]
             t.input in 0 until ch -> inBuf[base + t.input]
             else -> inBuf[base]
         }
+        return x * inGain[t.index]
     }
 
     override fun fill(t: TrackState, buf: FloatArray, n: Int): Boolean {
@@ -535,7 +643,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         val p = project
         if (recording && playing) {
             // Like tape: a track being recorded doesn't play its old audio (except outside the punch range).
-            if (p != null && p.punch && (position < p.locIn || position >= p.locOut)) return false
+            if (p != null && p.punch && (posD < p.locIn || posD >= p.locOut)) return false
             if (rec == null || !t.monitor) { buf.fill(0f, 0, n); return true }
         } else {
             if (rec == null || !t.monitor || playing) return false

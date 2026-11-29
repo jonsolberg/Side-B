@@ -74,6 +74,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     private val mid = knob(ctx, ctx.getString(R.string.k_mid), Fmt.nEq, 0f, Fmt::db, true, color) { v -> t?.eqMid = v; cb.onTrackChanged() }
     private val freq = knob(ctx, ctx.getString(R.string.k_freq), Fmt.nFreq, 1000f, Fmt::hz, false, color) { v -> t?.eqMidFreq = v; cb.onTrackChanged() }
     private val lo = knob(ctx, ctx.getString(R.string.k_low), Fmt.nEq, 0f, Fmt::db, true, color) { v -> t?.eqLow = v; cb.onTrackChanged() }
+    private val comp = knob(ctx, ctx.getString(R.string.k_comp), Fmt.nLin, 0f, Fmt::pct, false, color) { v -> t?.comp = v; cb.onTrackChanged() }
     private val lowCut = PillButton(ctx, ctx.getString(R.string.b_lowcut), color, 9f)
     private val mixPage = LinearLayout(ctx)
     private val eqPage = LinearLayout(ctx)
@@ -122,7 +123,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         mixPage.orientation = VERTICAL
         mixPage.addView(pan); mixPage.addView(rev); mixPage.addView(dly)
         eqPage.orientation = VERTICAL
-        eqPage.addView(hi); eqPage.addView(mid); eqPage.addView(freq); eqPage.addView(lo)
+        eqPage.addView(hi); eqPage.addView(mid); eqPage.addView(freq); eqPage.addView(lo); eqPage.addView(comp)
         lowCut.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.lowCut = !tr.lowCut; lowCut.checked = tr.lowCut; cb.onTrackChanged() }
         eqPage.addView(lowCut, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(26f)))
         val pages = FrameLayout(ctx)
@@ -163,7 +164,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         t = track
         name.text = track.name
         pan.setValue(track.pan); rev.setValue(track.reverbSend); dly.setValue(track.delaySend)
-        hi.setValue(track.eqHigh); mid.setValue(track.eqMid); freq.setValue(track.eqMidFreq); lo.setValue(track.eqLow)
+        hi.setValue(track.eqHigh); mid.setValue(track.eqMid); freq.setValue(track.eqMidFreq); lo.setValue(track.eqLow); comp.setValue(track.comp)
         lowCut.checked = track.lowCut
         fader.setDb(track.volumeDb)
         meter.reset()
@@ -193,6 +194,7 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
     private val dlyFb = knob(ctx, ctx.getString(R.string.k_feedback), Fmt.nLin, 0.35f, Fmt::pct) { v -> p?.fx?.delayFeedback = v; onChanged() }
     private val syncBtn = PillButton(ctx, "1/8", Pal.ACCENT, 10f)
     val fader = FaderView(ctx, Pal.TEXT) { v -> p?.masterDb = v; onChanged() }
+    private val limit = PillButton(ctx, ctx.getString(R.string.b_limit), Pal.ACCENT, 9f)
     val meter = MeterView(ctx, 2)
 
     init {
@@ -226,9 +228,11 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
             topMargin = ctx.dpi(18f); bottomMargin = ctx.dpi(6f); rightMargin = ctx.dpi(2f)
         })
         addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(170f)))
+        limit.setOnClickListener { val pr = p ?: return@setOnClickListener; pr.masterLimit = !pr.masterLimit; limit.checked = pr.masterLimit; onChanged() }
+        addView(limit, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(32f)))
         val clip = PillButton(ctx, ctx.getString(R.string.b_clip_reset), Pal.REC, 9f)
         clip.setOnClickListener { meter.reset() }
-        addView(clip, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(64f)))
+        addView(clip, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(32f)))
     }
 
     private fun refreshSync() {
@@ -243,6 +247,7 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         dlyRet.setValue(pr.fx.delayReturn)
         dlyFb.setValue(pr.fx.delayFeedback)
         fader.setDb(pr.masterDb)
+        limit.checked = pr.masterLimit
         meter.reset()
         refreshSync()
     }

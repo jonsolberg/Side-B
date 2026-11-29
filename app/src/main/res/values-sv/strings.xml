@@ -155,4 +155,37 @@
     <string name="track_menu_hint">Spårmeny: redo, byt namn, ingång, importera, mixa ner, töm</string>
     <string name="language">Språk</string>
     <string name="lang_auto">Automatiskt (som telefonen)</string>
+    <string name="k_comp">KOMP</string>
+    <string name="b_limit">LIMIT</string>
+    <string name="b_tuner">STÄMMA</string>
+    <string name="b_mark">MÄRK</string>
+    <string name="menu_tuner">Stämapparat</string>
+    <string name="menu_markers">Markörer…</string>
+    <string name="speed_normal">HASTIGHET</string>
+    <string name="speed_sub">%1$s halvtoner · %2$s BPM</string>
+    <string name="semitone_down">−1 HALVTON</string>
+    <string name="semitone_up">+1 HALVTON</string>
+    <string name="reset">Återställ</string>
+    <string name="speed_note">Varispeed, som pitch-ratten på en kassett-portastudio: hela bandet spelar fortare eller långsammare och högre eller lägre. Spela in en stämma i lägre takt så kommer den upp i rätt tempo vid normal uppspelning. Exporter och nermixningar görs alltid i normal hastighet.</string>
+    <string name="title_speed">Varispeed</string>
+    <string name="title_tuner">Stämapparat</string>
+    <string name="tuner_note">Spela en sträng i taget. Välj ingången som instrumentet kommer in på. Stämd mot A = 440 Hz.</string>
+    <string name="marker_n">Markör %1$d</string>
+    <string name="msg_marker_added">%1$s tillagd</string>
+    <string name="msg_no_markers">Inga markörer än – tryck MÄRK för att lägga en vid spelhuvudet.</string>
+    <string name="title_markers">Markörer</string>
+    <string name="go_to">Gå till</string>
+    <string name="marker_move_here">Flytta hit (till spelhuvudet)</string>
+    <string name="input_trim">Ingångsnivå (trim)</string>
+    <string name="input_trim_note">Höjer eller sänker ingången innan den spelas in och hörs. Sikta på att mätaren toppar i gult.</string>
+    <string name="transport">Transport</string>
+    <string name="auto_return">Gå tillbaka dit uppspelningen startade när du stoppar</string>
+    <string name="auto_return_note">Praktiskt när du tar flera försök på samma ställe: stoppa så står du på början igen, redo att köra.</string>
+    <string name="keep_screen">Håll skärmen tänd</string>
+    <string name="keep_always">Alltid när Side B är öppen</string>
+    <string name="keep_playing">Bara när bandet går</string>
+    <string name="keep_never">Aldrig (som telefonen)</string>
+    <string name="export_normalize">Normalisera (högsta topp till −0,3 dB)</string>
+    <string name="export_fade_in">Tona in (1 s)</string>
+    <string name="export_fade_out">Tona ut i slutet (3 s)</string>
 </resources>

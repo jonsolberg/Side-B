@@ -42,6 +42,7 @@ import se.jonsolberg.sideb.ui.PillButton
 import se.jonsolberg.sideb.ui.dpi
 import se.jonsolberg.sideb.ui.knob
 import java.io.File
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** All dialogs and the jobs they start. */
@@ -274,18 +275,135 @@ object Dialogs {
 
     fun inputPick(a: MainActivity, track: Int) {
         val p = a.project ?: return
+        val t = p.tracks[track]
         val n = maxOf(2, a.engine.inputChannels)
         val values = (0 until n).toList() + TrackState.INPUT_SUM
         val labels = values.map {
             if (it == TrackState.INPUT_SUM) a.getString(R.string.input_sum) else a.getString(R.string.input_n, it + 1)
-        }.toTypedArray()
-        val sel = values.indexOf(p.tracks[track].input).coerceAtLeast(0)
-        a.builder().setTitle(a.getString(R.string.track_input_title, track + 1))
-            .setSingleChoiceItems(labels, sel) { d, which ->
-                p.tracks[track].input = values[which]
-                a.refreshAll(); a.saveSoon(); d.dismiss()
+        }
+        val box = a.vbox()
+        a.radios(box, labels, values.indexOf(t.input).coerceAtLeast(0)) { t.input = values[it]; a.refreshAll(); a.saveSoon() }
+        // Input trim: −24 … +24 dB in 0.5 dB steps
+        a.header(box, R.string.input_trim)
+        val txt = TextView(a).apply { setTextColor(Pal.TEXT) }
+        val sb = SeekBar(a).apply { max = 96; progress = ((t.inputGainDb + 24f) * 2).roundToInt().coerceIn(0, 96) }
+        fun show() { txt.text = Fmt.db(t.inputGainDb) }
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) { if (fromUser) { t.inputGainDb = v / 2f - 24f; show(); a.saveSoon() } }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        show()
+        box.addView(txt); box.addView(sb)
+        a.note(box, a.getString(R.string.input_trim_note))
+        a.builder().setTitle(a.getString(R.string.track_input_title, track + 1)).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null)
+            .setNeutralButton(R.string.reset) { _, _ -> t.inputGainDb = 0f; a.saveSoon() }
+            .show()
+    }
+
+    // ---------------- varispeed, tuner, markers ----------------
+
+    fun varispeed(a: MainActivity) {
+        val p = a.project ?: return
+        val box = a.vbox()
+        val txt = TextView(a).apply { setTextColor(Pal.TEXT); textSize = 22f; gravity = Gravity.CENTER }
+        val sub = TextView(a).apply { setTextColor(Pal.DIM); gravity = Gravity.CENTER }
+        // −12 % … +12 % in 0.1 % steps
+        val sb = SeekBar(a).apply { max = 240; progress = ((p.speed - 0.88f) * 1000).roundToInt().coerceIn(0, 240) }
+        fun show() {
+            txt.text = a.speedLabel(p.speed)
+            val st = 12 * ln(p.speed.toDouble()) / ln(2.0)
+            sub.text = a.getString(R.string.speed_sub, String.format(java.util.Locale.getDefault(), "%+.2f", st), a.formatBpm(p.bpm * p.speed))
+            a.refreshAll()
+        }
+        fun set(v: Float) { p.speed = v.coerceIn(0.88f, 1.12f); sb.progress = ((p.speed - 0.88f) * 1000).roundToInt(); show(); a.saveSoon() }
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) { if (fromUser) { p.speed = 0.88f + v / 1000f; show(); a.saveSoon() } }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        box.addView(txt); box.addView(sub); box.addView(sb)
+        val row = LinearLayout(a)
+        val semi = 1.0594631f
+        row.addView(PillButton(a, a.getString(R.string.semitone_down), Pal.TEXT, 12f).apply { setOnClickListener { set(p.speed / semi) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
+        row.addView(PillButton(a, a.getString(R.string.reset), Pal.TEXT, 12f).apply { setOnClickListener { set(1f) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
+        row.addView(PillButton(a, a.getString(R.string.semitone_up), Pal.TEXT, 12f).apply { setOnClickListener { set(p.speed * semi) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
+        box.addView(row)
+        a.note(box, a.getString(R.string.speed_note))
+        show()
+        a.builder().setTitle(R.string.title_speed).setView(a.scrolled(box)).setPositiveButton(R.string.close, null).show()
+    }
+
+    fun tuner(a: MainActivity) {
+        val e = a.engine
+        val box = a.vbox()
+        val view = se.jonsolberg.sideb.ui.TunerView(a)
+        box.addView(view)
+        val n = maxOf(2, e.inputChannels)
+        val values = (0 until n).toList() + TrackState.INPUT_SUM
+        var ch = a.prefs.getInt("tunerInput", 0).let { if (it in values) it else 0 }
+        a.radios(box, values.map { if (it == TrackState.INPUT_SUM) a.getString(R.string.input_sum_short) else a.getString(R.string.input_short, it + 1) },
+            values.indexOf(ch).coerceAtLeast(0)) { ch = values[it]; e.tunerInput = ch; a.prefs.edit().putInt("tunerInput", ch).apply() }
+        a.note(box, a.getString(R.string.tuner_note))
+        e.tunerInput = ch
+        val buf = FloatArray(2048 + AudioEngine.SR / 40 + 4)
+        var last: Float? = null
+        var misses = 0
+        val tick = object : Runnable {
+            override fun run() {
+                val ring = e.tunerRing
+                val w = e.tunerWrite
+                val len = buf.size
+                for (i in 0 until len) buf[i] = ring[(w - len + i + ring.size * 2) and (ring.size - 1)]
+                val hz = se.jonsolberg.sideb.ui.Pitch.detect(buf, AudioEngine.SR)
+                if (hz != null) {
+                    // light smoothing, but follow big jumps straight away
+                    val prev = last
+                    last = if (prev != null && kotlin.math.abs(hz / prev - 1f) < 0.03f) prev * 0.6f + hz * 0.4f else hz
+                    misses = 0
+                    view.hz = last
+                } else if (++misses > 8) { last = null; view.hz = null }
+                a.handler.postDelayed(this, 70)
             }
-            .setNegativeButton(android.R.string.cancel, null).show()
+        }
+        a.handler.postDelayed(tick, 200)
+        a.builder().setTitle(R.string.title_tuner).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null)
+            .setOnDismissListener { a.handler.removeCallbacks(tick); e.tunerInput = -1 }
+            .show()
+    }
+
+    fun addMarker(a: MainActivity) {
+        val p = a.project ?: return
+        val pos = a.engine.position.coerceAtLeast(0)
+        val name = a.getString(R.string.marker_n, p.markers.size + 1)
+        p.markers.add(se.jonsolberg.sideb.project.Marker(name, pos))
+        p.sortMarkers()
+        a.timeline.invalidate(); a.saveSoon()
+        a.toast(a.getString(R.string.msg_marker_added, name))
+    }
+
+    fun markers(a: MainActivity) {
+        val p = a.project ?: return
+        if (p.markers.isEmpty()) { a.toast(a.getString(R.string.msg_no_markers)); return }
+        val list = p.markers.toList()
+        val labels = list.map { m ->
+            val ms = m.frame * 1000 / AudioEngine.SR
+            String.format(java.util.Locale.US, "%s   %d:%02d.%d", m.name, ms / 60000, (ms / 1000) % 60, (ms / 100) % 10)
+        }.toTypedArray()
+        a.builder().setTitle(R.string.title_markers).setItems(labels) { _, which ->
+            val m = list[which]
+            a.builder().setTitle(m.name).setItems(arrayOf(a.getString(R.string.go_to), a.getString(R.string.rename),
+                a.getString(R.string.marker_move_here), a.getString(R.string.delete))) { _, w ->
+                when (w) {
+                    0 -> a.engine.locate(m.frame)
+                    1 -> a.prompt(R.string.rename, m.name) { m.name = it; a.timeline.invalidate(); a.saveSoon() }
+                    2 -> { m.frame = a.engine.position.coerceAtLeast(0); p.sortMarkers(); a.timeline.invalidate(); a.saveSoon() }
+                    3 -> { p.markers.remove(m); a.timeline.invalidate(); a.saveSoon() }
+                }
+            }.show()
+        }.setNegativeButton(R.string.close, null).show()
     }
 
     fun bounce(a: MainActivity, target: Int?) {
@@ -481,6 +599,18 @@ object Dialogs {
         a.note(box, a.getString(R.string.latency_note))
         refreshLat()
 
+        a.header(box, R.string.transport)
+        box.addView(CheckBox(a).apply {
+            text = a.getString(R.string.auto_return); isChecked = e.autoReturn
+            setOnCheckedChangeListener { _, c -> e.autoReturn = c; a.prefs.edit().putBoolean("autoReturn", c).apply() }
+        })
+        a.note(box, a.getString(R.string.auto_return_note))
+        a.header(box, R.string.keep_screen)
+        val ks = listOf("always", "playing", "never")
+        a.radios(box, listOf(a.getString(R.string.keep_always), a.getString(R.string.keep_playing), a.getString(R.string.keep_never)),
+            ks.indexOf(a.prefs.getString("keepScreen", "always")).coerceAtLeast(0)) {
+            a.prefs.edit().putString("keepScreen", ks[it]).apply(); a.updateKeepScreen()
+        }
         a.header(box, R.string.count_in)
         a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.one_bar), a.getString(R.string.two_bars)), p.countInBars) {
             p.countInBars = it; a.saveSoon()
@@ -546,6 +676,10 @@ object Dialogs {
     private var exFormat = Offline.MixFormat.WAV24
     private var exRange = 0
     private var exProcessed = false
+    private var exNormalize = false
+    private var exFadeIn = false
+    private var exFadeOut = false
+    private fun mixOptions() = Offline.MixOptions(exNormalize, if (exFadeIn) 1f else 0f, if (exFadeOut) 3f else 0f)
 
     private fun safeName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "Side B" }
 
@@ -564,10 +698,14 @@ object Dialogs {
         }
         a.radios(box, listOf(a.getString(R.string.export_mix), a.getString(R.string.export_stems), a.getString(R.string.export_backup)),
             exWhat.ordinal) { exWhat = What.values()[it]; vis() }
+        val normBox = CheckBox(a).apply { text = a.getString(R.string.export_normalize); isChecked = exNormalize; setOnCheckedChangeListener { _, c -> exNormalize = c } }
+        val fadeInBox = CheckBox(a).apply { text = a.getString(R.string.export_fade_in); isChecked = exFadeIn; setOnCheckedChangeListener { _, c -> exFadeIn = c } }
+        val fadeOutBox = CheckBox(a).apply { text = a.getString(R.string.export_fade_out); isChecked = exFadeOut; setOnCheckedChangeListener { _, c -> exFadeOut = c } }
         a.header(fmtBox, R.string.format)
         val formats = Offline.MixFormat.values()
         a.radios(fmtBox, listOf(a.getString(R.string.fmt_wav16), a.getString(R.string.fmt_wav24), a.getString(R.string.fmt_m4a)),
             exFormat.ordinal) { exFormat = formats[it] }
+        fmtBox.addView(normBox); fmtBox.addView(fadeInBox); fmtBox.addView(fadeOutBox)
         box.addView(fmtBox)
         a.header(stemBox, R.string.stems_kind)
         a.radios(stemBox, listOf(a.getString(R.string.stems_dry), a.getString(R.string.stems_processed)), if (exProcessed) 1 else 0) {
@@ -615,9 +753,10 @@ object Dialogs {
         val p = a.project ?: return
         val r = a.range()
         val fmt = exFormat
+        val opts = mixOptions()
         job(a, R.string.exporting, { prog ->
             val tmp = File(ShareProvider.dir(a), "mix.${fmt.ext}")
-            Offline.exportMix(p, tmp, fmt, r, prog)
+            Offline.exportMix(p, tmp, fmt, r, prog, opts)
             copyToUri(a, tmp, uri)
             tmp.delete()
         }) { a.toast(a.getString(R.string.msg_exported)) }
@@ -654,6 +793,7 @@ object Dialogs {
         val what = exWhat
         val fmt = exFormat
         val processed = exProcessed
+        val opts = mixOptions()
         val r = a.range()
         val shareDir = ShareProvider.dir(a)
         shareDir.listFiles()?.forEach { if (it.isFile) it.delete() }
@@ -662,7 +802,7 @@ object Dialogs {
             when (what) {
                 What.MIX -> {
                     val f = File(shareDir, "$base.${fmt.ext}")
-                    Offline.exportMix(p, f, fmt, r, prog); out.add(f)
+                    Offline.exportMix(p, f, fmt, r, prog, opts); out.add(f)
                 }
                 What.STEMS -> out.addAll(Offline.exportStems(p, shareDir, base, processed, r, prog))
                 What.BACKUP -> {

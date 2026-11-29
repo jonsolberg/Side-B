@@ -79,6 +79,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private lateinit var barText: TextView
     private lateinit var stateText: TextView
     private lateinit var tempoBtn: PillButton
+    private lateinit var speedBtn: PillButton
     private lateinit var inputBtn: PillButton
     private lateinit var undoBtn: ImageButton
     private lateinit var redoBtn: ImageButton
@@ -115,7 +116,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         engine.inputPref = prefs.getString("inputPref", AudioEngine.INPUT_AUTO) ?: AudioEngine.INPUT_AUTO
         engine.latencyAuto = prefs.getBoolean("latencyAuto", true)
         engine.manualLatencyMs = prefs.getFloat("latencyMs", 0f)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        engine.autoReturn = prefs.getBoolean("autoReturn", false)
+        updateKeepScreen()
         @Suppress("DEPRECATION")
         if (Build.VERSION.SDK_INT < 35) {
             window.statusBarColor = Pal.BG
@@ -337,8 +339,16 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
         tempoBtn = PillButton(this, "120 BPM", Pal.ACCENT, 11f).apply { setOnClickListener { Dialogs.tempo(this@MainActivity) } }
         inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.settings(this@MainActivity) } }
-        side.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
-        side.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        speedBtn = PillButton(this, "100%", Pal.YELLOW, 11f).apply { setOnClickListener { Dialogs.varispeed(this@MainActivity) } }
+        val tunerBtn = PillButton(this, getString(R.string.b_tuner), Pal.PLAY, 11f).apply { setOnClickListener { Dialogs.tuner(this@MainActivity) } }
+        val sideRow1 = LinearLayout(this).apply { gravity = Gravity.END }
+        val sideRow2 = LinearLayout(this).apply { gravity = Gravity.END }
+        sideRow1.addView(speedBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        sideRow1.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        sideRow2.addView(tunerBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        sideRow2.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        side.addView(sideRow1)
+        side.addView(sideRow2)
         counter.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         counter.addView(side)
         content.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -380,7 +390,10 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         punchBtn.setOnClickListener { project?.let { it.punch = !it.punch; refreshAll(); saveSoon() } }
         clickBtn = PillButton(this, getString(R.string.b_click), Pal.YELLOW, 11f)
         clickBtn.setOnClickListener { project?.let { it.clickMode = (it.clickMode + 1) % 3; refreshAll(); saveSoon() } }
-        for (b in listOf(setIn, setOut, loopBtn, punchBtn, clickBtn)) {
+        val markBtn = PillButton(this, getString(R.string.b_mark), Pal.BLUE, 11f)
+        markBtn.setOnClickListener { Dialogs.addMarker(this) }
+        markBtn.setOnLongClickListener { Dialogs.markers(this); true }
+        for (b in listOf(setIn, setOut, loopBtn, punchBtn, clickBtn, markBtn)) {
             locRow.addView(b, LinearLayout.LayoutParams(0, dpi(34f), 1f))
         }
         content.addView(locRow)
@@ -425,13 +438,42 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             return k
         }
         key(TransportKey.Kind.HOME, R.string.to_start) { engine.locate(0) }
+        // Tap: one bar. Long-press: previous/next marker (or locator).
         key(TransportKey.Kind.REW, R.string.rewind) { engine.nudge(-jumpFrames()) }
+            .setOnLongClickListener { jumpToMark(-1); true }
         key(TransportKey.Kind.FFWD, R.string.forward) { engine.nudge(jumpFrames()) }
+            .setOnLongClickListener { jumpToMark(1); true }
         keyStop = key(TransportKey.Kind.STOP, R.string.stop) { engine.stop() }
         keyPlay = key(TransportKey.Kind.PLAY, R.string.play) { engine.togglePlay() }
         keyRec = key(TransportKey.Kind.REC, R.string.record) { engine.record() }
         root.addView(transport, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return root
+    }
+
+    fun speedLabel(s: Float): String {
+        val pct = (s - 1f) * 100f
+        return if (abs(pct) < 0.05f) getString(R.string.speed_normal) else String.format(Locale.getDefault(), "%+.1f%%", pct)
+    }
+
+    /** Jumps to the previous (-1) or next (+1) marker, IN/OUT or the start. */
+    private fun jumpToMark(dir: Int) {
+        val p = project ?: return
+        val here = engine.position
+        val points = (p.markers.map { it.frame } + p.locIn + p.locOut + 0L).distinct().sorted()
+        val target = if (dir < 0) points.lastOrNull { it < here - AudioEngine.SR / 4 } ?: 0L
+        else points.firstOrNull { it > here + AudioEngine.SR / 20 } ?: return
+        hapticTick()
+        engine.locate(target)
+    }
+
+    private fun hapticTick() = window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+
+    /** Keeps the screen on: always (default), only while the tape runs, or never. */
+    fun updateKeepScreen() {
+        val mode = prefs.getString("keepScreen", "always")
+        val on = mode == "always" || (mode == "playing" && engine.playing)
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     /** Rewind/forward jump: one bar. */
@@ -459,7 +501,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val m = PopupMenu(this, anchor)
         val items = listOf(
             R.string.menu_projects, R.string.menu_new_project, R.string.menu_effects, R.string.menu_bounce,
-            R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit, R.string.menu_manual, R.string.menu_about
+            R.string.menu_tuner, R.string.menu_markers, R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit,
+            R.string.menu_manual, R.string.menu_about
         )
         items.forEachIndexed { i, r -> m.menu.add(0, r, i, r) }
         m.setOnMenuItemClickListener { item ->
@@ -469,6 +512,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 R.string.menu_effects -> Dialogs.effects(this)
                 R.string.menu_bounce -> Dialogs.bounce(this, null)
                 R.string.menu_tempo -> Dialogs.tempo(this)
+                R.string.menu_tuner -> Dialogs.tuner(this)
+                R.string.menu_markers -> Dialogs.markers(this)
                 R.string.menu_settings -> Dialogs.settings(this)
                 R.string.menu_zoom_fit -> timeline.zoomToFit()
                 R.string.menu_manual -> openManual()
@@ -493,6 +538,9 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         clickBtn.requestLayout()
         tempoBtn.text = getString(R.string.tempo_label, formatBpm(p.bpm), p.beatsPerBar)
         tempoBtn.requestLayout()
+        speedBtn.text = speedLabel(p.speed)
+        speedBtn.checked = abs(p.speed - 1f) > 0.0001f
+        speedBtn.requestLayout()
         strips.forEach { it.refreshButtons() }
         refreshInputs()
         refreshUndo()
@@ -608,6 +656,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     // ======================= Engine callbacks =======================
 
     override fun onTransport() {
+        updateKeepScreen()
         keyPlay.lit = engine.playing
         keyRec.lit = engine.recording
         strips.forEach { it.refreshButtons() }

@@ -28,6 +28,10 @@ class TrackState(val index: Int) {
     @Volatile var monitor = false
     /** Input channel (0-based), or [INPUT_SUM] for channels 1+2 summed. */
     @Volatile var input = 0
+    /** Input trim in dB, applied while recording and monitoring. */
+    @Volatile var inputGainDb = 0f
+    /** One-knob compressor amount 0..1. */
+    @Volatile var comp = 0f
     lateinit var buffer: TrackBuffer
 
     fun toJson(length: Int) = JSONObject().apply {
@@ -36,6 +40,7 @@ class TrackState(val index: Int) {
         put("eqHigh", eqHigh.toDouble()); put("lowCut", lowCut)
         put("reverbSend", reverbSend.toDouble()); put("delaySend", delaySend.toDouble())
         put("mute", mute); put("solo", solo); put("monitor", monitor); put("input", input)
+        put("inputGainDb", inputGainDb.toDouble()); put("comp", comp.toDouble())
         put("length", length)
     }
 
@@ -54,6 +59,8 @@ class TrackState(val index: Int) {
         solo = o.optBoolean("solo", false)
         monitor = o.optBoolean("monitor", false)
         input = o.optInt("input", 0)
+        inputGainDb = o.optDouble("inputGainDb", 0.0).toFloat()
+        comp = o.optDouble("comp", 0.0).toFloat()
     }
 
     companion object {
@@ -110,6 +117,11 @@ class Project private constructor(val dir: File) {
     @Volatile var clickMode = 1
     @Volatile var clickLevel = 0.5f
     @Volatile var countInBars = 1
+    /** Varispeed: tape speed, 1 = normal. */
+    @Volatile var speed = 1f
+    @Volatile var masterLimit = false
+    /** Named locate points, kept sorted by frame. */
+    val markers = java.util.concurrent.CopyOnWriteArrayList<Marker>()
     val tracks = Array(TrackState.TRACKS) { TrackState(it) }
     val fx = FxState()
 
@@ -117,6 +129,11 @@ class Project private constructor(val dir: File) {
     val beatFrames: Double get() = AudioEngine.SR * 60.0 / bpm
     val barFrames: Double get() = beatFrames * beatsPerBar
     val isEmpty: Boolean get() = tracks.all { it.buffer.isEmpty() }
+
+    fun sortMarkers() {
+        val sorted = markers.sortedBy { it.frame }
+        markers.clear(); markers.addAll(sorted)
+    }
 
     fun trackFile(i: Int) = File(dir, "track${i + 1}.f32")
     val undoDir: File get() = File(dir, "undo")
@@ -130,6 +147,8 @@ class Project private constructor(val dir: File) {
         put("locIn", locIn); put("locOut", locOut); put("loop", loop); put("punch", punch)
         put("clickMode", clickMode); put("clickLevel", clickLevel.toDouble()); put("countInBars", countInBars)
         put("fx", fx.toJson())
+        put("speed", speed.toDouble()); put("masterLimit", masterLimit)
+        put("markers", JSONArray().apply { markers.forEach { m -> put(JSONObject().put("name", m.name).put("frame", m.frame)) } })
         put("tracks", JSONArray().apply { tracks.forEach { put(it.toJson(it.buffer.length)) } })
     }
 
@@ -148,6 +167,13 @@ class Project private constructor(val dir: File) {
         clickLevel = o.optDouble("clickLevel", 0.5).toFloat()
         countInBars = o.optInt("countInBars", 1)
         o.optJSONObject("fx")?.let { fx.fromJson(it) }
+        speed = o.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
+        masterLimit = o.optBoolean("masterLimit", false)
+        markers.clear()
+        o.optJSONArray("markers")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let { m -> markers.add(Marker(m.optString("name", "Marker"), m.optLong("frame", 0))) }
+        }
+        sortMarkers()
         val lengths = IntArray(TrackState.TRACKS)
         o.optJSONArray("tracks")?.let { arr ->
             for (i in 0 until minOf(arr.length(), TrackState.TRACKS)) {
@@ -209,5 +235,7 @@ class Project private constructor(val dir: File) {
         }
     }
 }
+
+data class Marker(var name: String, var frame: Long)
 
 data class ProjectInfo(val id: String, val name: String, val modified: Long, val lengthFrames: Int)

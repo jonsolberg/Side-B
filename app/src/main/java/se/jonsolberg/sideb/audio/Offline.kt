@@ -66,21 +66,57 @@ object Offline {
         WAV16("wav", "audio/wav"), WAV24("wav", "audio/wav"), M4A("m4a", "audio/mp4")
     }
 
-    fun exportMix(p: Project, file: File, format: MixFormat, range: Range, progress: (Float) -> Unit) {
+    /** Mixdown options: normalise to -0.3 dBFS, fade in/out lengths in seconds (0 = none). */
+    class MixOptions(val normalize: Boolean = false, val fadeIn: Float = 0f, val fadeOut: Float = 0f)
+
+    fun exportMix(p: Project, file: File, format: MixFormat, range: Range, progress: (Float) -> Unit, opts: MixOptions = MixOptions()) {
         if (range.end <= range.start) throw IOException("Nothing to export")
-        val tmp = FloatArray(CHUNK * 2)
-        when (format) {
-            MixFormat.M4A -> AacWriter(file, AudioEngine.SR, 2).use { w ->
-                render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = progress) { l, r, n ->
-                    for (i in 0 until n) { tmp[2 * i] = l[i]; tmp[2 * i + 1] = r[i] }
-                    w.write(tmp, n)
+        // Pass 1: render to a temporary float file and measure the peak.
+        val tmpF = File(file.parentFile, file.name + ".raw")
+        var frames = 0L
+        var peak = 0f
+        java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(tmpF), 1 shl 16)).use { out ->
+            render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = { progress(it * 0.7f) }) { l, r, n ->
+                for (i in 0 until n) {
+                    out.writeFloat(l[i]); out.writeFloat(r[i])
+                    peak = maxOf(peak, abs(l[i]), abs(r[i]))
+                }
+                frames += n
+            }
+        }
+        val gain = if (opts.normalize && peak > 1e-6f) dbToGain(-0.3f) / peak else 1f
+        val fin = (opts.fadeIn * AudioEngine.SR).toLong()
+        val fout = (opts.fadeOut * AudioEngine.SR).toLong()
+        // Pass 2: apply gain and fades and encode.
+        val buf = FloatArray(CHUNK * 2)
+        try {
+            java.io.DataInputStream(java.io.BufferedInputStream(java.io.FileInputStream(tmpF), 1 shl 16)).use { input ->
+                val sink: (FloatArray, Int) -> Unit
+                val closer: AutoCloseable
+                when (format) {
+                    MixFormat.M4A -> { val w = AacWriter(file, AudioEngine.SR, 2); sink = { b, n -> w.write(b, n) }; closer = w }
+                    else -> { val w = WavWriter(file, 2, if (format == MixFormat.WAV16) 16 else 24, AudioEngine.SR); sink = { b, n -> w.write(b, n) }; closer = w }
+                }
+                closer.use {
+                    var done = 0L
+                    while (done < frames) {
+                        val n = min(CHUNK.toLong(), frames - done).toInt()
+                        for (i in 0 until n) {
+                            val f = done + i
+                            var g = gain
+                            if (fin > 0 && f < fin) g *= f.toFloat() / fin
+                            if (fout > 0 && f >= frames - fout) g *= (frames - f).toFloat() / fout
+                            buf[2 * i] = input.readFloat() * g
+                            buf[2 * i + 1] = input.readFloat() * g
+                        }
+                        sink(buf, n)
+                        done += n
+                        progress(0.7f + 0.3f * done / frames)
+                    }
                 }
             }
-            else -> WavWriter(file, 2, if (format == MixFormat.WAV16) 16 else 24, AudioEngine.SR).use { w ->
-                render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = progress) { l, r, n ->
-                    w.write(l, r, n, tmp)
-                }
-            }
+        } finally {
+            tmpF.delete()
         }
     }
 

@@ -272,3 +272,55 @@ object DelaySync {
     val beats = floatArrayOf(0f, 1f, 0.75f, 0.5f, 1f / 3f, 0.25f, 2f)
     val labels = arrayOf("ms", "1/4", "1/8.", "1/8", "1/8T", "1/16", "1/2")
 }
+
+/**
+ * One-knob channel compressor: amount 0..1 lowers the threshold and raises the ratio together,
+ * with automatic make-up gain. Feed-forward, peak-ish envelope.
+ */
+class Compressor(private val sr: Int) {
+    private var env = 0f
+    private val att = exp(-1.0 / (0.008 * sr)).toFloat()
+    private val rel = exp(-1.0 / (0.15 * sr)).toFloat()
+
+    fun reset() { env = 0f }
+
+    fun process(buf: FloatArray, n: Int, amount: Float) {
+        if (amount <= 0.01f) { env = 0f; return }
+        val thrDb = -6f - 26f * amount
+        val ratio = 1.5f + 6f * amount
+        val makeup = dbToGain(-thrDb * (1f - 1f / ratio) * 0.5f)
+        var e = env
+        for (i in 0 until n) {
+            val x = buf[i]
+            val a = abs(x)
+            e = if (a > e) att * e + (1 - att) * a else rel * e + (1 - rel) * a
+            var g = 1f
+            if (e > 1e-6f) {
+                val lvl = 20f * kotlin.math.log10(e)
+                if (lvl > thrDb) g = dbToGain((thrDb + (lvl - thrDb) / ratio) - lvl)
+            }
+            buf[i] = x * g * makeup
+        }
+        env = if (e < 1e-9f) 0f else e
+    }
+}
+
+/** Stereo-linked brick-wall limiter for the master, ceiling -0.3 dBFS. */
+class Limiter(sr: Int) {
+    private var gain = 1f
+    private val rel = (1.0 - exp(-1.0 / (0.12 * sr))).toFloat()
+    private val ceiling = dbToGain(-0.3f)
+
+    fun reset() { gain = 1f }
+
+    fun process(l: FloatArray, r: FloatArray, n: Int) {
+        var g = gain
+        for (i in 0 until n) {
+            val pk = maxOf(abs(l[i]), abs(r[i]))
+            val need = if (pk * g > ceiling) ceiling / pk else 1f
+            g = if (need < g) need else g + (1f - g) * rel
+            l[i] *= g; r[i] *= g
+        }
+        gain = g
+    }
+}

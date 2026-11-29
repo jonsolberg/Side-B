@@ -26,6 +26,8 @@ class Mixer(private val sr: Int) {
     companion object { const val MAX_BLOCK = 4096 }
 
     private val strips = Array(TrackState.TRACKS) { StripDsp(sr) }
+    private val comps = Array(TrackState.TRACKS) { Compressor(sr) }
+    private val limiter = Limiter(sr)
     private val reverb = Reverb(sr)
     private val delay = Delay(sr)
     private val tb = FloatArray(MAX_BLOCK)
@@ -34,6 +36,8 @@ class Mixer(private val sr: Int) {
 
     fun reset() {
         strips.forEach { it.reset() }
+        comps.forEach { it.reset() }
+        limiter.reset()
         reverb.clear()
         delay.clear()
     }
@@ -49,6 +53,13 @@ class Mixer(private val sr: Int) {
         p: Project, pos: Long, n: Int, outL: FloatArray, outR: FloatArray,
         mask: Int = 0xF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
         useMuteSolo: Boolean = true, input: InputSource? = null, peaks: FloatArray? = null
+    ) = render(p, pos.toDouble(), 1.0, n, outL, outR, mask, tape, fx, master, useMuteSolo, input, peaks)
+
+    /** Like the other render, but from a fractional tape position at [rate] tape frames per output frame (varispeed). */
+    fun render(
+        p: Project, pos: Double, rate: Double, n: Int, outL: FloatArray, outR: FloatArray,
+        mask: Int = 0xF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
+        useMuteSolo: Boolean = true, input: InputSource? = null, peaks: FloatArray? = null
     ) {
         outL.fill(0f, 0, n); outR.fill(0f, 0, n)
         revIn.fill(0f, 0, n); dlyIn.fill(0f, 0, n)
@@ -58,10 +69,12 @@ class Mixer(private val sr: Int) {
             val live = input?.fill(t, tb, n) ?: false
             if (!live) {
                 if (!tape) { continue }
-                t.buffer.read(pos, tb, 0, n)
+                if (rate == 1.0 && pos == kotlin.math.floor(pos)) t.buffer.read(pos.toLong(), tb, 0, n)
+                else t.buffer.readInterp(pos, rate, tb, n)
             }
             val strip = strips[t.index]
             strip.process(tb, n, t.eqLow, t.eqMid, t.eqMidFreq, t.eqHigh, t.lowCut)
+            comps[t.index].process(tb, n, t.comp)
             val audible = !useMuteSolo || (!t.mute && (!anySolo || t.solo))
             val g = if (audible) dbToGain(t.volumeDb) else 0f
             val angle = (t.pan.coerceIn(-1f, 1f) + 1f) * (PI / 4).toFloat()
@@ -94,6 +107,7 @@ class Mixer(private val sr: Int) {
         if (master) {
             val mg = dbToGain(p.masterDb)
             if (mg != 1f) for (i in 0 until n) { outL[i] *= mg; outR[i] *= mg }
+            if (p.masterLimit) limiter.process(outL, outR, n)
         }
     }
 }
