@@ -43,7 +43,6 @@ class TimelineView(ctx: Context) : View(ctx) {
     var playhead = 0L
     var recording = false
     var following = true
-    var snapOn = true
 
     /** Frames per pixel. */
     private var fpp = 400.0
@@ -83,7 +82,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         }
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            if (dragLoc != 0) return true
+            if (dragLoc != 0 || consumed) return true
             if (e.x < labelW && e.y > rulerH) {
                 val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -150,7 +149,22 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val grab = dp(22f)
                 if (di < grab || dO < grab) dragLoc = if (di <= dO) 1 else 2
             }
-            if (dragLoc != 0) parent?.requestDisallowInterceptTouchEvent(true)
+            consumed = false
+            flagMoved = false
+            if (dragLoc != 0 && pr != null) {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                flagOffset = (if (dragLoc == 1) xOf(pr.locIn) else xOf(pr.locOut)) - e.x
+                if (SystemClock.uptimeMillis() - lastFlagTapAt < 350 && lastFlagTapWhich == dragLoc) {
+                    // Double-tap: snap this flag to the nearest bar.
+                    if (dragLoc == 1) pr.locIn = min(snap(pr.locIn), pr.locOut - AudioEngine.SR / 10).coerceAtLeast(0)
+                    else pr.locOut = max(snap(pr.locOut), pr.locIn + AudioEngine.SR / 10)
+                    performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                    lastFlagTapAt = 0
+                    flagMoved = true // not a tap
+                    consumed = true
+                    invalidate()
+                }
+            }
         }
         // Sideways drags and pinches belong to the tape; vertical swipes scroll the page.
         if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
@@ -158,41 +172,54 @@ class TimelineView(ctx: Context) : View(ctx) {
             val dx = abs(e.x - downX); val dy = abs(e.y - downY)
             if (dx > slop && dx > dy) parent?.requestDisallowInterceptTouchEvent(true)
         }
-        if (dragLoc != 0 && e.actionMasked == MotionEvent.ACTION_MOVE) {
+        if (dragLoc != 0 && !consumed && e.actionMasked == MotionEvent.ACTION_MOVE) {
             val pr = project
             if (pr != null) {
-                val f = snap(frameAt(e.x))
-                if (dragLoc == 1) pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10) .coerceAtLeast(0)
-                else pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
-                if (snapOn && f != lastSnapped) {
-                    if (lastSnapped >= 0) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                    lastSnapped = f
+                if (abs(e.x - downX) > slop) flagMoved = true
+                if (flagMoved) {
+                    val f = frameAt(e.x + flagOffset)
+                    if (dragLoc == 1) pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10).coerceAtLeast(0)
+                    else pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
+                    val barIdx = floor((if (dragLoc == 1) pr.locIn else pr.locOut) / pr.barFrames).toLong()
+                    if (lastBarCrossed != Long.MIN_VALUE && barIdx != lastBarCrossed) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    lastBarCrossed = barIdx
+                    invalidate()
                 }
-                invalidate()
             }
         }
         scale.onTouchEvent(e)
         if (!scale.isInProgress) gestures.onTouchEvent(e)
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
-            if (dragLoc != 0) callbacks?.onLocatorsChanged()
+            if (dragLoc != 0) {
+                if (!flagMoved && e.actionMasked == MotionEvent.ACTION_UP) {
+                    lastFlagTapAt = SystemClock.uptimeMillis(); lastFlagTapWhich = dragLoc
+                }
+                callbacks?.onLocatorsChanged()
+            }
             dragLoc = 0
-            lastSnapped = -1L
+            lastBarCrossed = Long.MIN_VALUE
             parent?.requestDisallowInterceptTouchEvent(false)
         }
         return true
     }
 
     /** Snaps to the nearest beat when zoomed in enough for beats to be a few pixels apart. */
-    /** Snaps to the nearest bar, or to the nearest beat when zoomed in so beats are well apart. */
+    /** The nearest bar line. */
     fun snap(f: Long): Long {
         val pr = project ?: return f
-        if (!snapOn) return f
-        val beat = pr.beatFrames
-        val grid = if (beat / fpp >= dp(16f)) beat else pr.barFrames
-        return ((f / grid).roundToLong() * grid).roundToLong().coerceAtLeast(0)
+        val bar = pr.barFrames
+        return ((f / bar).roundToLong() * bar).roundToLong().coerceAtLeast(0)
     }
 
-    private var lastSnapped = -1L
+    // Flag gestures: drag freely (with a tick at each bar line), double-tap to snap to the nearest bar.
+    private var flagOffset = 0f
+    private var flagMoved = false
+    private var lastBarCrossed = Long.MIN_VALUE
+    private var lastFlagTapAt = 0L
+    private var lastFlagTapWhich = 0
+    private var consumed = false
 
     override fun onDraw(c: Canvas) {
         val pr = project ?: return

@@ -348,7 +348,6 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         // Tape
         timeline = TimelineView(this)
         timeline.callbacks = this
-        timeline.snapOn = prefs.getBoolean("snap", true)
         timeline.background = panelBackground(this, Pal.PANEL, 6f)
         timeline.clipToOutline = true
         content.addView(timeline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(230f)))
@@ -360,7 +359,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         // Setting IN past OUT (or OUT before IN) pushes the other marker one bar away instead of refusing.
         setIn.setOnClickListener {
             project?.let { p ->
-                p.locIn = snapToBar(engine.position)
+                p.locIn = engine.position.coerceAtLeast(0)
                 if (p.locOut <= p.locIn) p.locOut = p.locIn + p.barFrames.toLong()
                 onLocatorsChanged()
             }
@@ -369,7 +368,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val setOut = PillButton(this, getString(R.string.b_out), Pal.ACCENT, 11f)
         setOut.setOnClickListener {
             project?.let { p ->
-                p.locOut = snapToBar(engine.position).coerceAtLeast(AudioEngine.SR / 10L)
+                p.locOut = engine.position.coerceAtLeast(AudioEngine.SR / 10L)
                 if (p.locIn >= p.locOut) p.locIn = (p.locOut - p.barFrames.toLong()).coerceAtLeast(0)
                 onLocatorsChanged()
             }
@@ -433,14 +432,6 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         keyRec = key(TransportKey.Kind.REC, R.string.record) { engine.record() }
         root.addView(transport, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return root
-    }
-
-    /** Nearest bar line (when snapping is on), for the IN and OUT buttons. */
-    fun snapToBar(f: Long): Long {
-        val p = project ?: return f.coerceAtLeast(0)
-        if (!timeline.snapOn) return f.coerceAtLeast(0)
-        val bar = p.barFrames
-        return (Math.round(f / bar) * bar).toLong().coerceAtLeast(0)
     }
 
     /** Rewind/forward jump: one bar. */
