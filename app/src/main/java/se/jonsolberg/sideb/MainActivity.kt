@@ -79,7 +79,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private lateinit var barText: TextView
     private lateinit var stateText: TextView
     private lateinit var tempoBtn: PillButton
-    private lateinit var speedBtn: PillButton
+    private lateinit var speedKnob: se.jonsolberg.sideb.ui.KnobView
     private lateinit var inputBtn: PillButton
     private lateinit var undoBtn: ImageButton
     private lateinit var redoBtn: ImageButton
@@ -286,6 +286,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "takes" -> Dialogs.takes(this, 2)
                 "edit" -> Dialogs.editRange(this, 2)
                 "pedals" -> Dialogs.pedals(this)
+                "markermenu" -> project?.markers?.getOrNull(1)?.let { Dialogs.markerMenu(this, it) }
                 "about" -> Dialogs.about(this)
             }
         }, 2500)
@@ -401,17 +402,24 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
         tempoBtn = PillButton(this, "120 BPM", Pal.ACCENT, 11f).apply { setOnClickListener { Dialogs.tempo(this@MainActivity) } }
         inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.settings(this@MainActivity) } }
-        speedBtn = PillButton(this, "100%", Pal.YELLOW, 11f).apply { setOnClickListener { Dialogs.varispeed(this@MainActivity) } }
+        // Varispeed wheel: drag to change, double-tap for normal speed, tap for the dialog.
+        speedKnob = se.jonsolberg.sideb.ui.KnobView(this, getString(R.string.speed_normal),
+            { v -> ((v - 0.88f) / 0.24f) }, { n -> (0.88f + n * 0.24f).let { if (abs(it - 1f) < 0.004f) 1f else it } },
+            1f, { v -> speedLabel(v) }, true, Pal.YELLOW) { v ->
+            project?.let { it.speed = v; refreshSpeed(); saveSoon() }
+        }
+        speedKnob.onTap = { Dialogs.varispeed(this@MainActivity) }
+        speedKnob.contentDescription = getString(R.string.title_speed)
         val tunerBtn = PillButton(this, getString(R.string.b_tuner), Pal.PLAY, 11f).apply { setOnClickListener { Dialogs.tuner(this@MainActivity) } }
         val sideRow1 = LinearLayout(this).apply { gravity = Gravity.END }
         val sideRow2 = LinearLayout(this).apply { gravity = Gravity.END }
-        sideRow1.addView(speedBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
         sideRow1.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
         sideRow2.addView(tunerBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
         sideRow2.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
         side.addView(sideRow1)
         side.addView(sideRow2)
         counter.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        counter.addView(speedKnob, LinearLayout.LayoutParams(dpi(58f), ViewGroup.LayoutParams.WRAP_CONTENT))
         counter.addView(side)
         content.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dpi(6f)
@@ -512,6 +520,13 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         return root
     }
 
+    fun refreshSpeed() {
+        val p = project ?: return
+        if (!speedKnob.isDragging && abs(speedKnob.value - p.speed) > 0.0001f) speedKnob.setValue(p.speed)
+        speedKnob.label = if (abs(p.speed - 1f) < 0.0001f) getString(R.string.speed_normal) else speedLabel(p.speed)
+        speedKnob.invalidate()
+    }
+
     fun speedLabel(s: Float): String {
         val pct = (s - 1f) * 100f
         return if (abs(pct) < 0.05f) getString(R.string.speed_normal) else String.format(Locale.getDefault(), "%+.1f%%", pct)
@@ -600,9 +615,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         clickBtn.requestLayout()
         tempoBtn.text = getString(R.string.tempo_label, formatBpm(p.bpm), p.beatsPerBar)
         tempoBtn.requestLayout()
-        speedBtn.text = speedLabel(p.speed)
-        speedBtn.checked = abs(p.speed - 1f) > 0.0001f
-        speedBtn.requestLayout()
+        refreshSpeed()
         strips.forEach { it.refreshButtons() }
         refreshInputs()
         refreshUndo()

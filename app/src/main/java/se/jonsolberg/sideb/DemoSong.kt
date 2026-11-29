@@ -151,6 +151,12 @@ object DemoSong {
         p.markers.add(se.jonsolberg.sideb.project.Marker("Chorus", (8 * bar).toLong()))
         p.markers.add(se.jonsolberg.sideb.project.Marker("Outro", (14 * bar).toLong()))
         p.tracks[2].comp = 0.35f
+        // a fade-up and a dip on the melody, set to read
+        p.tracks[3].autoVol.punch(0, (4 * bar).toLong(), -30f, false)
+        p.tracks[3].autoVol.punch((6 * bar).toLong(), (6 * bar).toLong(), -2f, false)
+        p.tracks[3].autoVol.punch((10 * bar).toLong(), (10 * bar).toLong(), -8f, false)
+        p.tracks[3].autoVol.punch((12 * bar).toLong(), (12 * bar).toLong(), -2f, false)
+        p.tracks[3].autoMode = 1
         p.save()
         return p
     }

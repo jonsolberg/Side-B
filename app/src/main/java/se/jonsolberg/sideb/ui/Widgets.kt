@@ -197,6 +197,9 @@ class KnobView(
     /** Told when a finger grabs (true) and lets go (false). */
     var onTouchState: ((Boolean) -> Unit)? = null
     val isDragging get() = dragging
+    /** If set, a single tap (not a double-tap) calls this, e.g. to open a dialog. */
+    var onTap: (() -> Unit)? = null
+    private val singleTap = Runnable { onTap?.invoke() }
     private val gate = DragGate(this) { x, y ->
         dragging = true; downX = x; downY = y; downNorm = norm; invalidate(); onTouchState?.invoke(true)
     }
@@ -222,10 +225,14 @@ class KnobView(
                 if (tap) {
                     val now = SystemClock.uptimeMillis()
                     if (now - lastTap < 350) {
+                        removeCallbacks(singleTap)
                         setValue(defaultValue); onChange(value)
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         lastTap = 0
-                    } else lastTap = now
+                    } else {
+                        lastTap = now
+                        if (onTap != null) postDelayed(singleTap, 350)
+                    }
                 }
                 invalidate()
             }
