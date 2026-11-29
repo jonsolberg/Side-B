@@ -161,7 +161,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         name.text = tr.name
     }
 
-    fun setInputLabel(text: String) { input.text = text; input.requestLayout(); input.invalidate() }
+    fun setInputLabel(text: String) { if (input.text != text) { input.text = text; input.requestLayout(); input.invalidate() } }
 
     fun setRecBlink(b: Boolean) { rec.blink = b; if (b) rec.invalidate() }
 }

@@ -133,6 +133,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
     private val mixer = Mixer(SR)
     private val click = Click(SR)
     private var take: Edit? = null
+    private var takeLatency = 0
     private var wrapped = false
     private var journalCounter = 0
     private var idleFrames = Int.MAX_VALUE / 2
@@ -340,6 +341,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         val e = Edit("record")
         for (t in armed) e.journals[t.index] = newJournal(p, t.index)
         take = e
+        takeLatency = latencyFrames
         wrapped = false
         recStart = position
         if (!playing) {
@@ -466,7 +468,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         // Recording
         val tk = take
         if (recording && playing && tk != null) {
-            val lat = latencyFrames
+            val lat = takeLatency
             for ((ti, j) in tk.journals) {
                 val t = p.tracks[ti]
                 if (!t.armed) continue
@@ -518,8 +520,15 @@ class AudioEngine(private val ctx: Context) : InputSource {
     }
 
     override fun fill(t: TrackState, buf: FloatArray, n: Int): Boolean {
-        if (rec == null || !t.armed || !t.monitor) return false
-        if (playing && !recording) return false
+        if (!t.armed) return false
+        val p = project
+        if (recording && playing) {
+            // Like tape: a track being recorded doesn't play its old audio (except outside the punch range).
+            if (p != null && p.punch && (position < p.locIn || position >= p.locOut)) return false
+            if (rec == null || !t.monitor) { buf.fill(0f, 0, n); return true }
+        } else {
+            if (rec == null || !t.monitor || playing) return false
+        }
         for (i in 0 until n) buf[i] = inputSample(t, inOffset + i)
         return true
     }
@@ -557,7 +566,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
             val u = o.underrunCount
             if (u > lastUnderruns) {
                 val size = min(o.bufferCapacityInFrames, o.bufferSizeInFrames + BLOCK)
-                o.bufferSizeInFrames = size
+                o.setBufferSizeInFrames(size)
                 outBufferFrames = o.bufferSizeInFrames
             }
             lastUnderruns = u
@@ -601,7 +610,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
                 .setBufferSizeInBytes(max(minBuf, BLOCK * 2 * 4 * 8))
                 .build()
             if (t.state != AudioTrack.STATE_INITIALIZED) { t.release(); outputOk = false; return }
-            try { t.bufferSizeInFrames = min(t.bufferCapacityInFrames, BLOCK * 4) } catch (_: Exception) { }
+            try { t.setBufferSizeInFrames(min(t.bufferCapacityInFrames, BLOCK * 4)) } catch (_: Exception) { }
             outBufferFrames = t.bufferSizeInFrames
             lastUnderruns = 0
             out = t
