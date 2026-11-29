@@ -43,6 +43,7 @@ class TimelineView(ctx: Context) : View(ctx) {
     var playhead = 0L
     var recording = false
     var following = true
+    var snapOn = true
 
     /** Frames per pixel. */
     private var fpp = 400.0
@@ -89,7 +90,8 @@ class TimelineView(ctx: Context) : View(ctx) {
                 callbacks?.onArmToggle(lane)
                 return true
             }
-            callbacks?.onLocate(frameAt(e.x))
+            // A tap on the ruler jumps to the nearest bar line; a tap on the tape goes exactly there.
+            callbacks?.onLocate(if (e.y < rulerH) snap(frameAt(e.x)) else frameAt(e.x))
             return true
         }
 
@@ -162,6 +164,10 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val f = snap(frameAt(e.x))
                 if (dragLoc == 1) pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10) .coerceAtLeast(0)
                 else pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
+                if (snapOn && f != lastSnapped) {
+                    if (lastSnapped >= 0) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    lastSnapped = f
+                }
                 invalidate()
             }
         }
@@ -170,18 +176,23 @@ class TimelineView(ctx: Context) : View(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (dragLoc != 0) callbacks?.onLocatorsChanged()
             dragLoc = 0
+            lastSnapped = -1L
             parent?.requestDisallowInterceptTouchEvent(false)
         }
         return true
     }
 
     /** Snaps to the nearest beat when zoomed in enough for beats to be a few pixels apart. */
-    private fun snap(f: Long): Long {
+    /** Snaps to the nearest bar, or to the nearest beat when zoomed in so beats are well apart. */
+    fun snap(f: Long): Long {
         val pr = project ?: return f
+        if (!snapOn) return f
         val beat = pr.beatFrames
-        if (beat / fpp < dp(12f)) return f
-        return ((f / beat).roundToLong() * beat).roundToLong()
+        val grid = if (beat / fpp >= dp(16f)) beat else pr.barFrames
+        return ((f / grid).roundToLong() * grid).roundToLong().coerceAtLeast(0)
     }
+
+    private var lastSnapped = -1L
 
     override fun onDraw(c: Canvas) {
         val pr = project ?: return

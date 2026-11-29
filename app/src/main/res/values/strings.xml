@@ -199,4 +199,6 @@
     <string name="track_menu_hint">Track menu: arm, rename, input, import, bounce, clear</string>
     <string name="language">Language</string>
     <string name="lang_auto">Automatic (follows the phone)</string>
+    <string name="locators">IN and OUT markers</string>
+    <string name="snap_markers">Snap to bars (to beats when zoomed in)</string>
 </resources>

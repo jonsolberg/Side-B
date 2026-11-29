@@ -155,4 +155,6 @@
     <string name="track_menu_hint">Spårmeny: redo, byt namn, ingång, importera, mixa ner, töm</string>
     <string name="language">Språk</string>
     <string name="lang_auto">Automatiskt (som telefonen)</string>
+    <string name="locators">IN- och OUT-markörer</string>
+    <string name="snap_markers">Fäst mot takter (mot slag när du zoomat in)</string>
 </resources>

@@ -481,6 +481,11 @@ object Dialogs {
         a.note(box, a.getString(R.string.latency_note))
         refreshLat()
 
+        a.header(box, R.string.locators)
+        box.addView(CheckBox(a).apply {
+            text = a.getString(R.string.snap_markers); isChecked = a.timeline.snapOn
+            setOnCheckedChangeListener { _, c -> a.timeline.snapOn = c; a.prefs.edit().putBoolean("snap", c).apply() }
+        })
         a.header(box, R.string.count_in)
         a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.one_bar), a.getString(R.string.two_bars)), p.countInBars) {
             p.countInBars = it; a.saveSoon()
