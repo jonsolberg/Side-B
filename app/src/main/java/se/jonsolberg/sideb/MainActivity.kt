@@ -141,13 +141,20 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) runDemo(intent.getStringExtra("shot") ?: "main")
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+            else arrayOf(Manifest.permission.RECORD_AUDIO)
+            requestPermissions(perms, REQ_MIC)
         }
     }
 
+    private var backgrounded = false
+
     override fun onStart() {
         super.onStart()
+        backgrounded = false
+        Studio.ui = java.lang.ref.WeakReference(this)
         engine.listener = this
+        engine.sendClock = prefs.getBoolean("midiClock", false)
         engine.start()
     }
 
@@ -166,8 +173,54 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     override fun onStop() {
         super.onStop()
-        engine.shutdown()
-        if (engine.listener === this) engine.listener = null
+        if (Studio.ui?.get() === this) Studio.ui = null
+        if (engine.playing) {
+            // The tape is running: keep going in the background (TransportService holds us up).
+            backgrounded = true
+        } else {
+            engine.shutdown()
+            if (engine.listener === this) engine.listener = null
+        }
+    }
+
+    // ---------------- foot switches ----------------
+
+    /** Set while a pedal button is being learned. */
+    var learn: ((String) -> Unit)? = null
+
+    fun onPedal(key: String) {
+        learn?.let { it(key); return }
+        val a = Foot.actionFor(prefs, key)
+        if (a != null) { perform(a); return }
+        if (prefs.getBoolean("midiFollow", true)) when (key) {
+            "rt:start", "rt:continue" -> engine.play()
+            "rt:stop" -> engine.stop()
+        }
+    }
+
+    fun perform(a: Foot.Action) {
+        val p = project ?: return
+        when (a) {
+            Foot.Action.PLAY_STOP -> engine.togglePlay()
+            Foot.Action.RECORD -> engine.record()
+            Foot.Action.STOP -> engine.stop()
+            Foot.Action.TO_START -> engine.locate(0)
+            Foot.Action.UNDO -> if (engine.undoEdit != null && !engine.busy) Dialogs.undo(this)
+            Foot.Action.LOOP -> { p.loop = !p.loop; refreshAll(); saveSoon() }
+            Foot.Action.PUNCH -> { p.punch = !p.punch; refreshAll(); saveSoon() }
+            Foot.Action.MARK -> Dialogs.addMarker(this)
+            Foot.Action.PREV -> jumpToMark(-1)
+            Foot.Action.NEXT -> jumpToMark(1)
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode != android.view.KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
+            val key = "key:$keyCode"
+            learn?.let { it(key); return true }
+            Foot.actionFor(prefs, key)?.let { perform(it); return true }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -662,6 +715,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     override fun onTransport() {
         updateKeepScreen()
+        if (engine.playing) TransportService.start(this, engine.recording)
+        else {
+            TransportService.stop(this)
+            if (backgrounded) { engine.shutdown(); if (engine.listener === this) engine.listener = null }
+        }
         keyPlay.lit = engine.playing
         keyRec.lit = engine.recording
         strips.forEach { it.refreshButtons() }

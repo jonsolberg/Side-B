@@ -250,4 +250,117 @@ object Offline {
         b.rebuildPeaks(start, w)
         return e
     }
+
+    // ---------------- editing (all undoable) ----------------
+
+    /** Silences [start, end) on a track. */
+    fun eraseRange(engine: AudioEngine, p: Project, track: Int, start: Long, end: Long): Edit {
+        val e = Edit("erase")
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        val s = start.coerceAtLeast(0).toInt()
+        val en = minOf(end, b.length.toLong()).toInt()
+        for (i in s until en) { j.saveOne(b, i); b.write(i, 0f) }
+        b.rebuildPeaks(s, en)
+        e.journals[track] = j
+        return e
+    }
+
+    /** Copies [start, end) of a track to [file] (raw float32 LE). Returns the number of frames. */
+    fun copyRange(p: Project, track: Int, start: Long, end: Long, file: File): Int {
+        val b = p.tracks[track].buffer
+        val n = (end - start).coerceIn(0, TrackBuffer.MAX_FRAMES.toLong()).toInt()
+        val chunk = FloatArray(CHUNK)
+        val bb = java.nio.ByteBuffer.allocate(CHUNK * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        file.outputStream().buffered(1 shl 16).use { out ->
+            var done = 0
+            while (done < n) {
+                val k = min(CHUNK, n - done)
+                b.read(start + done, chunk, 0, k)
+                bb.clear(); for (i in 0 until k) bb.putFloat(chunk[i])
+                out.write(bb.array(), 0, k * 4)
+                done += k
+            }
+        }
+        return n
+    }
+
+    /** Writes [frames] frames from [file] onto a track at [at], replacing what's there. */
+    fun pasteAt(engine: AudioEngine, p: Project, track: Int, at: Long, file: File, frames: Int): Edit {
+        val e = Edit("paste")
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        e.journals[track] = j
+        val bb = java.nio.ByteBuffer.allocate(CHUNK * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        var w = at.coerceAtLeast(0).toInt()
+        val start = w
+        file.inputStream().buffered(1 shl 16).use { input ->
+            var done = 0
+            while (done < frames) {
+                val k = min(CHUNK, frames - done)
+                var got = 0
+                while (got < k * 4) { val r = input.read(bb.array(), got, k * 4 - got); if (r < 0) break; got += r }
+                bb.position(0); bb.limit(got)
+                for (i in 0 until got / 4) { if (b.canWrite(w)) { j.saveOne(b, w); b.write(w, bb.getFloat()) }; w++ }
+                bb.clear()
+                done += k
+                if (got < k * 4) break
+            }
+        }
+        b.rebuildPeaks(start, w)
+        return e
+    }
+
+    /** Fades [start, end) of a track in (from silence) or out (to silence). */
+    fun fadeRange(engine: AudioEngine, p: Project, track: Int, start: Long, end: Long, fadeIn: Boolean): Edit {
+        val e = Edit("fade")
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        val s = start.coerceAtLeast(0).toInt()
+        val en = minOf(end, b.length.toLong()).toInt()
+        val len = (end - start).coerceAtLeast(1).toFloat()
+        for (i in s until en) {
+            val x = (i - start) / len
+            val g = if (fadeIn) x * x else (1 - x) * (1 - x) // gentle curve
+            j.saveOne(b, i); b.write(i, b.get(i) * g)
+        }
+        b.rebuildPeaks(s, en)
+        e.journals[track] = j
+        return e
+    }
+
+    /** Copies a whole track onto another (replacing it). */
+    fun copyTrack(engine: AudioEngine, p: Project, src: Int, dst: Int): Edit {
+        val e = Edit("copy track")
+        val a = p.tracks[src].buffer
+        val b = p.tracks[dst].buffer
+        val j = engine.newJournal(p, dst)
+        j.begin(b)
+        val n = maxOf(a.length, b.length)
+        for (i in 0 until n) { j.saveOne(b, i); b.write(i, a.get(i)) }
+        b.setLength(a.length)
+        b.rebuildPeaks()
+        e.journals[dst] = j
+        return e
+    }
+
+    /** Swaps the audio of two tracks. */
+    fun swapTracks(engine: AudioEngine, p: Project, x: Int, y: Int): Edit {
+        val e = Edit("swap")
+        val a = p.tracks[x].buffer
+        val b = p.tracks[y].buffer
+        val ja = engine.newJournal(p, x); val jb = engine.newJournal(p, y)
+        ja.begin(a); jb.begin(b)
+        val la = a.length; val lb = b.length
+        val n = maxOf(la, lb)
+        for (i in 0 until n) {
+            val va = a.get(i); val vb = b.get(i)
+            ja.saveOne(a, i); jb.saveOne(b, i)
+            a.write(i, vb); b.write(i, va)
+        }
+        a.setLength(lb); b.setLength(la)
+        a.rebuildPeaks(); b.rebuildPeaks()
+        e.journals[x] = ja; e.journals[y] = jb
+        return e
+    }
 }

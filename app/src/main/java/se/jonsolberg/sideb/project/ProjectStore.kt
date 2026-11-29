@@ -54,10 +54,15 @@ class ProjectStore(private val ctx: Context) {
         val o = JSONObject(File(src, "project.json").readText())
         val tracks = o.optJSONArray("tracks")
         for (i in 0 until TrackState.TRACKS) {
-            val len = tracks?.optJSONObject(i)?.optInt("length", 0) ?: 0
-            val sf = File(src, "track${i + 1}.f32")
-            val df = File(dst, "track${i + 1}.f32")
-            if (sf.exists() && len > 0) copyPrefix(sf, df, len.toLong() * 4)
+            val t = tracks?.optJSONObject(i)
+            val lens = t?.optJSONArray("takeLengths")
+            val n = lens?.length() ?: 1
+            for (k in 0 until maxOf(1, n)) {
+                val len = lens?.optInt(k, 0) ?: (t?.optInt("length", 0) ?: 0)
+                val name = if (k == 0) "track${i + 1}.f32" else "track${i + 1}_t${k + 1}.f32"
+                val sf = File(src, name)
+                if (sf.exists() && len > 0) copyPrefix(sf, File(dst, name), len.toLong() * 4)
+            }
         }
         o.put("name", newName)
         o.put("modified", System.currentTimeMillis())
@@ -81,7 +86,12 @@ class ProjectStore(private val ctx: Context) {
         val tmpDir = File(ctx.cacheDir, "backup").apply { deleteRecursively(); mkdirs() }
         ZipOutputStream(out.buffered(1 shl 16)).use { zip ->
             zip.putNextEntry(ZipEntry("project.json"))
-            zip.write(p.toJson().toString(2).toByteArray())
+            // A backup carries the active take of each track.
+            val json = p.toJson()
+            json.optJSONArray("tracks")?.let { a ->
+                for (i in 0 until a.length()) a.getJSONObject(i).put("take", 0).put("takeLengths", org.json.JSONArray().put(p.tracks[i].buffer.length))
+            }
+            zip.write(json.toString(2).toByteArray())
             zip.closeEntry()
             val chunk = FloatArray(8192)
             p.tracks.forEachIndexed { k, t ->
@@ -135,7 +145,7 @@ class ProjectStore(private val ctx: Context) {
             o.put("modified", System.currentTimeMillis())
             val tracks = o.optJSONArray("tracks")
             if (tracks != null) for (i in 0 until minOf(tracks.length(), TrackState.TRACKS)) {
-                tracks.getJSONObject(i).put("length", lengths[i])
+                tracks.getJSONObject(i).put("length", lengths[i]).put("take", 0).put("takeLengths", org.json.JSONArray().put(lengths[i]))
             }
             File(dir, "project.json").writeText(o.toString(2))
             return id

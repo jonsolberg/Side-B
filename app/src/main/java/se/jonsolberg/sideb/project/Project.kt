@@ -33,6 +33,10 @@ class TrackState(val index: Int) {
     /** One-knob compressor amount 0..1. */
     @Volatile var comp = 0f
     lateinit var buffer: TrackBuffer
+    /** Virtual takes: the active one is [buffer]; lengths of all takes (the active one's is live). */
+    @Volatile var take = 0
+    val takeLengths = ArrayList<Int>().apply { add(0) }
+    val takeCount: Int get() = takeLengths.size
 
     fun toJson(length: Int) = JSONObject().apply {
         put("name", name); put("volumeDb", volumeDb.toDouble()); put("pan", pan.toDouble())
@@ -42,6 +46,8 @@ class TrackState(val index: Int) {
         put("mute", mute); put("solo", solo); put("monitor", monitor); put("input", input)
         put("inputGainDb", inputGainDb.toDouble()); put("comp", comp.toDouble())
         put("length", length)
+        put("take", take)
+        put("takeLengths", JSONArray().apply { takeLengths.forEachIndexed { k, l -> put(if (k == take) length else l) } })
     }
 
     fun fromJson(o: JSONObject) {
@@ -61,6 +67,11 @@ class TrackState(val index: Int) {
         input = o.optInt("input", 0)
         inputGainDb = o.optDouble("inputGainDb", 0.0).toFloat()
         comp = o.optDouble("comp", 0.0).toFloat()
+        takeLengths.clear()
+        val tl = o.optJSONArray("takeLengths")
+        if (tl != null && tl.length() > 0) for (k in 0 until tl.length()) takeLengths.add(tl.optInt(k, 0))
+        else takeLengths.add(o.optInt("length", 0))
+        take = o.optInt("take", 0).coerceIn(0, takeLengths.size - 1)
     }
 
     companion object {
@@ -136,6 +147,8 @@ class Project private constructor(val dir: File) {
     }
 
     fun trackFile(i: Int) = File(dir, "track${i + 1}.f32")
+    /** Take 0 is the classic track file; more takes sit beside it. */
+    fun takeFile(i: Int, k: Int) = if (k == 0) trackFile(i) else File(dir, "track${i + 1}_t${k + 1}.f32")
     val undoDir: File get() = File(dir, "undo")
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -185,6 +198,46 @@ class Project private constructor(val dir: File) {
         return lengths
     }
 
+    /** Switches track [i] to take [k] (engine must be idle). */
+    fun switchTake(i: Int, k: Int) {
+        val t = tracks[i]
+        if (k == t.take || k !in 0 until t.takeCount) return
+        t.takeLengths[t.take] = t.buffer.length
+        t.buffer.flush(); t.buffer.close()
+        t.take = k
+        t.buffer = TrackBuffer(takeFile(i, k), t.takeLengths[k])
+    }
+
+    /** Adds a take to track [i] – empty, or a copy of the current one – and switches to it. */
+    fun newTake(i: Int, copyCurrent: Boolean) {
+        val t = tracks[i]
+        val k = t.takeCount
+        val f = takeFile(i, k)
+        f.delete()
+        t.takeLengths[t.take] = t.buffer.length
+        if (copyCurrent) { t.buffer.flush(); t.buffer.copyTo(f); t.takeLengths.add(t.buffer.length) } else t.takeLengths.add(0)
+        switchTake(i, k)
+    }
+
+    /** Deletes take [k] of track [i]; the files after it move down one place. The last take can't be deleted. */
+    fun deleteTake(i: Int, k: Int) {
+        val t = tracks[i]
+        if (t.takeCount <= 1 || k !in 0 until t.takeCount) return
+        t.takeLengths[t.take] = t.buffer.length
+        val active = t.take
+        // Step off the take being deleted, and close the active file while files are renamed.
+        t.buffer.flush(); t.buffer.close()
+        takeFile(i, k).delete()
+        for (m in k + 1 until t.takeCount) takeFile(i, m).renameTo(takeFile(i, m - 1))
+        t.takeLengths.removeAt(k)
+        t.take = when {
+            active == k -> (k - 1).coerceAtLeast(0)
+            active > k -> active - 1
+            else -> active
+        }
+        t.buffer = TrackBuffer(takeFile(i, t.take), t.takeLengths[t.take])
+    }
+
     fun save() {
         modified = System.currentTimeMillis()
         tracks.forEach { it.buffer.flush() }
@@ -215,7 +268,10 @@ class Project private constructor(val dir: File) {
             val p = Project(dir)
             val f = File(dir, "project.json")
             val lengths = if (f.exists()) p.applyJson(JSONObject(f.readText())) else IntArray(TrackState.TRACKS)
-            for (i in 0 until TrackState.TRACKS) p.tracks[i].buffer = TrackBuffer(p.trackFile(i), lengths[i])
+            for (i in 0 until TrackState.TRACKS) {
+                val t = p.tracks[i]
+                t.buffer = TrackBuffer(p.takeFile(i, t.take), lengths[i])
+            }
             p.undoDir.deleteRecursively()
             return p
         }

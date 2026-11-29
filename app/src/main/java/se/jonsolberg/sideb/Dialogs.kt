@@ -236,30 +236,139 @@ object Dialogs {
     fun trackMenu(a: MainActivity, track: Int) {
         val p = a.project ?: return
         val t = p.tracks[track]
-        val items = arrayOf(
-            a.getString(if (t.armed) R.string.disarm_track else R.string.arm_track),
-            a.getString(R.string.rename), a.getString(R.string.track_input),
-            a.getString(R.string.import_audio), a.getString(R.string.bounce_here), a.getString(R.string.clear_track)
-        )
-        a.builder().setTitle(a.getString(R.string.track_title, track + 1, t.name)).setItems(items) { _, which ->
-            when (which - 1) {
-                -1 -> a.onArmToggle(track)
-                0 -> a.prompt(R.string.rename, t.name) { t.name = it; a.refreshAll(); a.saveSoon() }
-                1 -> inputPick(a, track)
-                2 -> {
-                    pendingImportTrack = track
-                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
-                    start(a, i, MainActivity.REQ_IMPORT_AUDIO)
-                }
-                3 -> bounce(a, track)
-                4 -> a.builder().setTitle(R.string.clear_track)
+        data class Item(val label: String, val run: () -> Unit)
+        val items = listOf(
+            Item(a.getString(if (t.armed) R.string.disarm_track else R.string.arm_track)) { a.onArmToggle(track) },
+            Item(a.getString(R.string.rename)) { a.prompt(R.string.rename, t.name) { t.name = it; a.refreshAll(); a.saveSoon() } },
+            Item(a.getString(R.string.track_input)) { inputPick(a, track) },
+            Item(a.getString(R.string.takes_item, t.take + 1, t.takeCount)) { takes(a, track) },
+            Item(a.getString(R.string.edit_range)) { editRange(a, track) },
+            Item(a.getString(R.string.import_audio)) {
+                pendingImportTrack = track
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                start(a, i, MainActivity.REQ_IMPORT_AUDIO)
+            },
+            Item(a.getString(R.string.bounce_here)) { bounce(a, track) },
+            Item(a.getString(R.string.clear_track)) {
+                a.builder().setTitle(R.string.clear_track)
                     .setMessage(a.getString(R.string.clear_track_msg, t.name))
                     .setPositiveButton(R.string.clear) { _, _ ->
                         job(a, R.string.clear_track, { a.engine.pushEdit(Offline.clearTrack(a.engine, p, track)) })
                     }
                     .setNegativeButton(android.R.string.cancel, null).show()
+            },
+        )
+        a.builder().setTitle(a.getString(R.string.track_title, track + 1, t.name))
+            .setItems(items.map { it.label }.toTypedArray()) { _, which -> items[which].run() }.show()
+    }
+
+    // ---------------- takes ----------------
+
+    fun takes(a: MainActivity, track: Int) {
+        val p = a.project ?: return
+        val t = p.tracks[track]
+        val labels = (0 until t.takeCount).map { k ->
+            val len = if (k == t.take) t.buffer.length else t.takeLengths[k]
+            val secs = len / AudioEngine.SR
+            a.getString(R.string.take_line, k + 1, secs / 60, secs % 60)
+        }.toTypedArray()
+        val box = a.vbox()
+        a.radios(box, labels.toList(), t.take) { k ->
+            if (k != t.take) job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.switchTake(track, k) }) { a.timeline.invalidate(); a.refreshAll() }
+        }
+        a.note(box, a.getString(R.string.takes_note))
+        val row = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        fun btn(label: Int, run: () -> Unit) = row.addView(PillButton(a, a.getString(label), Pal.TEXT, 12f).apply { setOnClickListener { run() } },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(40f)))
+        var dlg: AlertDialog? = null
+        btn(R.string.take_new_empty) { dlg?.dismiss(); job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.newTake(track, false) }) { a.refreshAll(); a.saveNow() } }
+        btn(R.string.take_new_copy) { dlg?.dismiss(); job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.newTake(track, true) }) { a.refreshAll(); a.saveNow() } }
+        if (t.takeCount > 1) btn(R.string.take_delete) {
+            dlg?.dismiss()
+            a.builder().setTitle(R.string.take_delete).setMessage(a.getString(R.string.take_delete_msg, t.take + 1))
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.deleteTake(track, t.take) }) { a.refreshAll(); a.saveNow() }
+                }.setNegativeButton(android.R.string.cancel, null).show()
+        }
+        box.addView(row)
+        dlg = a.builder().setTitle(a.getString(R.string.title_takes_track, track + 1, t.name)).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null).show()
+    }
+
+    // ---------------- editing ----------------
+
+    fun editRange(a: MainActivity, track: Int) {
+        val p = a.project ?: return
+        val t = p.tracks[track]
+        val s0 = minOf(p.locIn, p.locOut); val s1 = maxOf(p.locIn, p.locOut)
+        val e = a.engine
+        data class Item(val label: String, val run: () -> Unit)
+        val others = (0 until TrackState.TRACKS).filter { it != track }
+        fun pickTrack(title: Int, then: (Int) -> Unit) {
+            a.builder().setTitle(title).setItems(others.map { a.getString(R.string.track_title, it + 1, p.tracks[it].name) }.toTypedArray()) { _, w -> then(others[w]) }.show()
+        }
+        val items = listOf(
+            Item(a.getString(R.string.edit_copy)) {
+                job(a, R.string.edit_range, { Studio.clipFrames = Offline.copyRange(p, track, s0, s1, Studio.clipFile) }) { a.toast(a.getString(R.string.msg_copied)) }
+            },
+            Item(a.getString(R.string.edit_cut)) {
+                job(a, R.string.edit_range, {
+                    Studio.clipFrames = Offline.copyRange(p, track, s0, s1, Studio.clipFile)
+                    e.pushEdit(Offline.eraseRange(e, p, track, s0, s1))
+                })
+            },
+            Item(a.getString(R.string.edit_paste)) {
+                if (Studio.clipFrames <= 0) a.toast(a.getString(R.string.msg_clipboard_empty))
+                else { val at = e.position.coerceAtLeast(0); job(a, R.string.edit_range, { e.pushEdit(Offline.pasteAt(e, p, track, at, Studio.clipFile, Studio.clipFrames)) }) }
+            },
+            Item(a.getString(R.string.edit_erase)) { job(a, R.string.edit_range, { e.pushEdit(Offline.eraseRange(e, p, track, s0, s1)) }) },
+            Item(a.getString(R.string.edit_fade_in)) { job(a, R.string.edit_range, { e.pushEdit(Offline.fadeRange(e, p, track, s0, s1, true)) }) },
+            Item(a.getString(R.string.edit_fade_out)) { job(a, R.string.edit_range, { e.pushEdit(Offline.fadeRange(e, p, track, s0, s1, false)) }) },
+            Item(a.getString(R.string.edit_copy_track)) {
+                pickTrack(R.string.edit_copy_track) { dst -> job(a, R.string.edit_range, { e.pushEdit(Offline.copyTrack(e, p, track, dst)) }) }
+            },
+            Item(a.getString(R.string.edit_swap)) {
+                pickTrack(R.string.edit_swap) { other -> job(a, R.string.edit_range, { e.pushEdit(Offline.swapTracks(e, p, track, other)) }) }
+            },
+        )
+        val ms0 = s0 * 1000 / AudioEngine.SR; val ms1 = s1 * 1000 / AudioEngine.SR
+        val title = a.getString(R.string.edit_title, t.name,
+            String.format(java.util.Locale.US, "%d:%02d.%d", ms0 / 60000, (ms0 / 1000) % 60, (ms0 / 100) % 10),
+            String.format(java.util.Locale.US, "%d:%02d.%d", ms1 / 60000, (ms1 / 1000) % 60, (ms1 / 100) % 10))
+        a.builder().setTitle(title).setItems(items.map { it.label }.toTypedArray()) { _, w -> items[w].run() }.show()
+    }
+
+    // ---------------- foot switches and MIDI ----------------
+
+    fun pedals(a: MainActivity) {
+        val actions = Foot.Action.values()
+        fun labels() = actions.map { act ->
+            val k = Foot.keyFor(a.prefs, act)
+            a.getString(act.label) + "  —  " + (k?.let { se.jonsolberg.sideb.io.MidiHub.describe(it) } ?: a.getString(R.string.pedal_none))
+        }.toTypedArray()
+        a.builder().setTitle(R.string.title_pedals).setItems(labels()) { _, w ->
+            val act = actions[w]
+            val d = a.builder().setTitle(a.getString(act.label))
+                .setMessage(R.string.pedal_learn_msg)
+                .setNegativeButton(android.R.string.cancel) { _, _ -> a.learn = null }
+                .setNeutralButton(R.string.pedal_clear) { _, _ -> a.learn = null; Foot.assign(a.prefs, act, null); pedals(a) }
+                .setOnDismissListener { a.learn = null }
+                .create()
+            // Let the dialog pass key presses (Bluetooth page-turner pedals) on to the learner.
+            d.setOnKeyListener { _, code, ev ->
+                if (ev.action == android.view.KeyEvent.ACTION_DOWN && code != android.view.KeyEvent.KEYCODE_BACK && ev.repeatCount == 0) {
+                    a.learn?.invoke("key:$code"); true
+                } else false
             }
-        }.show()
+            a.learn = { key ->
+                Foot.assign(a.prefs, act, key)
+                a.learn = null
+                a.toast(a.getString(R.string.pedal_assigned, se.jonsolberg.sideb.io.MidiHub.describe(key), a.getString(act.label)))
+                d.dismiss()
+                pedals(a)
+            }
+            d.show()
+        }.setPositiveButton(R.string.close, null).show()
     }
 
     private var pendingImportTrack = 0
@@ -599,6 +708,21 @@ object Dialogs {
         a.note(box, a.getString(R.string.latency_note))
         refreshLat()
 
+        a.header(box, R.string.pedals_midi)
+        val names = Studio.midi.deviceNames
+        a.note(box, if (names.isEmpty()) a.getString(R.string.midi_none) else a.getString(R.string.midi_devices, names.joinToString(", ")))
+        box.addView(PillButton(a, a.getString(R.string.pedal_assign), Pal.ACCENT, 12f).apply {
+            setOnClickListener { dlg?.dismiss(); pedals(a) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        box.addView(CheckBox(a).apply {
+            text = a.getString(R.string.midi_follow); isChecked = a.prefs.getBoolean("midiFollow", true)
+            setOnCheckedChangeListener { _, c -> a.prefs.edit().putBoolean("midiFollow", c).apply() }
+        })
+        box.addView(CheckBox(a).apply {
+            text = a.getString(R.string.midi_clock); isChecked = a.prefs.getBoolean("midiClock", false)
+            setOnCheckedChangeListener { _, c -> a.prefs.edit().putBoolean("midiClock", c).apply(); e.sendClock = c }
+        })
+        a.note(box, a.getString(R.string.pedals_note))
         a.header(box, R.string.transport)
         box.addView(CheckBox(a).apply {
             text = a.getString(R.string.auto_return); isChecked = e.autoReturn

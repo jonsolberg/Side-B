@@ -98,6 +98,14 @@ class AudioEngine(private val ctx: Context) : InputSource {
     @Volatile var latencyAuto = true
     @Volatile var manualLatencyMs = 0f
 
+    /** MIDI clock (24 per beat) and start/stop to connected devices. */
+    @Volatile var midiOut: se.jonsolberg.sideb.io.MidiHub? = null
+    @Volatile var sendClock = false
+    private var clockPending = false
+    private var clockTick = Long.MIN_VALUE
+    private var blockNanos = 0L
+    private val clockByte = byteArrayOf(0xF8.toByte())
+
     /** Input channel fed to the tuner (TrackState.INPUT_SUM for 1+2), or -1 when the tuner is closed. */
     @Volatile var tunerInput = -1
     val tunerRing = FloatArray(16384)
@@ -221,6 +229,18 @@ class AudioEngine(private val ctx: Context) : InputSource {
         playing = true
         wrapped = false
         playStart = position
+        clockPending = true
+        clockTick = Long.MIN_VALUE
+    }
+
+    /** Song position + start/continue, sent when the tape reaches 0 or later (after any count-in). */
+    private fun sendMidiStart(p: Project) {
+        val m = midiOut ?: return
+        val sixteenths = floor(posD.coerceAtLeast(0.0) / (p.beatFrames / 4)).toInt().coerceIn(0, 16383)
+        m.send(byteArrayOf(0xF2.toByte(), (sixteenths and 0x7F).toByte(), ((sixteenths shr 7) and 0x7F).toByte()))
+        m.send(byteArrayOf((if (sixteenths == 0) 0xFA else 0xFB).toByte()))
+        // first clock at the next 1/24 beat boundary
+        clockTick = floor(posD / (p.beatFrames / 24)).toLong() - (if (posD % (p.beatFrames / 24) == 0.0) 1 else 0)
     }
 
     fun play() = post {
@@ -355,6 +375,8 @@ class AudioEngine(private val ctx: Context) : InputSource {
         recording = false
         if (playing) {
             playing = false
+            if (sendClock && !clockPending) midiOut?.send(byteArrayOf(0xFC.toByte()))
+            clockPending = false
             if (position < 0) setPos(max(0L, recStart).toDouble())
             if (autoReturn) setPos(playStart.coerceAtLeast(0).toDouble())
             idleFrames = 0
@@ -481,6 +503,8 @@ class AudioEngine(private val ctx: Context) : InputSource {
     private fun processBlock(p: Project) {
         val rate = if (playing) p.speed.toDouble().coerceIn(0.5, 2.0) else 1.0
         for (t in p.tracks) inGain[t.index] = dbToGain(t.inputGainDb).let { if (t.inputGainDb <= -60f) 0f else it }
+        blockNanos = System.nanoTime()
+        if (playing && clockPending && sendClock && posD >= 0) { clockPending = false; sendMidiStart(p) }
         feedTuner()
         var done = 0
         while (done < BLOCK) {
@@ -578,6 +602,19 @@ class AudioEngine(private val ctx: Context) : InputSource {
                 carryP[ti] = pPrev; carryX[ti] = xPrev
             }
             if (fadeOutEdge != Long.MIN_VALUE && posD - lat > fadeOutEdge + fadeFrames) finishTake()
+        }
+
+        // MIDI clock, time-stamped so it lines up with what comes out of the speaker
+        val m = midiOut
+        if (playing && sendClock && !clockPending && m != null && posD >= 0) {
+            val tickF = p.beatFrames / 24
+            for (i in 0 until n) {
+                val tk2 = floor((posD + i * rate) / tickF).toLong()
+                if (tk2 != clockTick) {
+                    clockTick = tk2
+                    m.send(clockByte, 1, blockNanos + ((off + i + outBufferFrames) * 1_000_000_000L) / SR)
+                }
+            }
         }
 
         // Metronome (follows the tape, so it speeds up with varispeed like everything else)
