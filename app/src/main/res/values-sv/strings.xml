@@ -136,11 +136,20 @@
 
     <string name="about_text">Version %1$s\n\nEn fyrkanals portastudio och skissblock för musiker på språng. Spela in idéer från pedalbordet via USB-C eller med telefonens mikrofon, pålägg, punch-in, mixa med EQ, reverb och delay, mixa ner och exportera.</string>
     <string name="github">KÄLLKOD PÅ GITHUB</string>
-    <string name="support_me">STÖTTA MIG</string>
+    <string name="support_me">❤️ Stöd mig</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B är fri programvara under GNU General Public License, version 3 eller senare, och levereras utan garanti.</string>
     <string name="title_projects">Projekt</string>
     <string name="title_effects">Reverb &amp; delay</string>
     <string name="title_bounce">Mixa ner spår</string>
     <string name="title_tempo">Tempo &amp; taktart</string>
     <string name="title_settings">Inställningar</string>
+    <string name="appearance">Utseende</string>
+    <string name="theme_auto">Automatiskt (som telefonen)</string>
+    <string name="theme_dark">Mörkt</string>
+    <string name="theme_light">Ljust</string>
+    <string name="arm_track">Gör redo för inspelning</string>
+    <string name="disarm_track">Avaktivera inspelning</string>
+    <string name="menu_manual">Manual</string>
+    <string name="manual_button">MANUAL</string>
+    <string name="manual_title">Manual för Side B</string>
 </resources>

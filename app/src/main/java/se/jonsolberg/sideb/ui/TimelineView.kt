@@ -35,6 +35,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         fun onLocate(frame: Long)
         fun onLocatorsChanged()
         fun onLaneLongPress(track: Int)
+        fun onArmToggle(track: Int)
     }
 
     var project: Project? = null
@@ -53,7 +54,7 @@ class TimelineView(ctx: Context) : View(ctx) {
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(10f); color = Pal.DIM }
     private val path = Path()
     private val rulerH get() = dp(24f)
-    private val labelW get() = dp(18f)
+    private val labelW get() = dp(30f)
 
     private val scale = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
@@ -79,6 +80,12 @@ class TimelineView(ctx: Context) : View(ctx) {
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (dragLoc != 0) return true
+            if (e.x < labelW && e.y > rulerH) {
+                val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                callbacks?.onArmToggle(lane)
+                return true
+            }
             callbacks?.onLocate(frameAt(e.x))
             return true
         }
@@ -177,7 +184,7 @@ class TimelineView(ctx: Context) : View(ctx) {
             val tr = pr.tracks[i]
             val y0 = rh + i * lh
             p.style = Paint.Style.FILL
-            p.color = if (i % 2 == 0) Pal.PANEL else 0xFF1D1A15.toInt()
+            p.color = if (i % 2 == 0) Pal.PANEL else Pal.LANE_ALT
             c.drawRect(0f, y0, w, y0 + lh, p)
             if (tr.armed) {
                 p.color = Pal.withAlpha(Pal.REC, 0.10f)
@@ -253,22 +260,34 @@ class TimelineView(ctx: Context) : View(ctx) {
                     x += 1f
                 }
             }
-            // Lane label
-            p.color = 0xFF14120E.toInt()
+            // Lane header: track number and a record-arm button
+            p.style = Paint.Style.FILL
+            p.color = Pal.RULER
             c.drawRect(0f, y0, labelW, y0 + lh, p)
             t.color = col
             t.textSize = dp(11f)
-            c.drawText((i + 1).toString(), dp(5f), mid + dp(4f), t)
+            t.isFakeBoldText = true
+            val num = (i + 1).toString()
+            c.drawText(num, labelW / 2 - t.measureText(num) / 2, y0 + min(lh * 0.42f, dp(16f)), t)
+            t.isFakeBoldText = false
+            val r = min(dp(7f), lh * 0.18f)
+            val cy = y0 + lh * 0.68f
             if (tr.armed) {
-                p.color = Pal.REC
-                c.drawCircle(labelW / 2, y0 + dp(8f), dp(3f), p)
+                p.color = if (recording) Pal.REC else Pal.withAlpha(Pal.REC, if ((SystemClock.uptimeMillis() / 350) % 2 == 0L) 1f else 0.45f)
+                c.drawCircle(labelW / 2, cy, r, p)
+            } else {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = dp(1.5f)
+                p.color = Pal.withAlpha(Pal.REC, 0.6f)
+                c.drawCircle(labelW / 2, cy, r, p)
+                p.style = Paint.Style.FILL
             }
             p.color = Pal.LINE
             c.drawLine(0f, y0, w, y0, p)
         }
 
         // Ruler
-        p.color = 0xFF100E0B.toInt()
+        p.color = Pal.RULER
         c.drawRect(0f, 0f, w, rh, p)
         t.color = Pal.DIM
         b = firstBar - firstBar % step

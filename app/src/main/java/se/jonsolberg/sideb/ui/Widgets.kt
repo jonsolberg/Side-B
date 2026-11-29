@@ -26,21 +26,43 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** The colour scheme. Call [apply] before building views; dark and light share the same structure. */
 object Pal {
-    const val BG = 0xFF16140F.toInt()
-    const val PANEL = 0xFF221F19.toInt()
-    const val PANEL2 = 0xFF2D2921.toInt()
-    const val LINE = 0xFF3D382E.toInt()
-    const val TEXT = 0xFFEFE7D4.toInt()
-    const val DIM = 0xFF9A927F.toInt()
-    const val ACCENT = 0xFFFF8A3D.toInt()
-    const val REC = 0xFFE8412F.toInt()
-    const val PLAY = 0xFF8BC34A.toInt()
-    const val YELLOW = 0xFFFFC93C.toInt()
-    const val BLUE = 0xFF5FA8E8.toInt()
-    const val LCD = 0xFF0E1A12.toInt()
-    const val LCD_TEXT = 0xFF9BE37A.toInt()
-    val TRACK = intArrayOf(0xFFE8573F.toInt(), 0xFFF2A541.toInt(), 0xFF4FB3A5.toInt(), 0xFF8C9AF0.toInt())
+    var dark = true; private set
+    var BG = 0; var PANEL = 0; var PANEL2 = 0; var LINE = 0; var TEXT = 0; var DIM = 0
+    var ACCENT = 0; var REC = 0; var PLAY = 0; var YELLOW = 0; var BLUE = 0
+    var LCD = 0; var LCD_TEXT = 0
+    /** Meter/fader slots, text on lit buttons, fader caps, alternate lanes, ruler, transport bar, master strip. */
+    var SLOT = 0; var INK = 0; var CAP = 0; var LANE_ALT = 0; var RULER = 0; var TRANSPORT = 0; var MASTER = 0
+    var REC_DIM = 0; var CLIP_OFF = 0
+    var TRACK = IntArray(4)
+
+    private fun c(v: Long) = v.toInt()
+
+    init { apply(true) }
+
+    fun apply(isDark: Boolean) {
+        dark = isDark
+        if (isDark) {
+            BG = c(0xFF0E1116); PANEL = c(0xFF171B23); PANEL2 = c(0xFF232934); LINE = c(0xFF343C4A)
+            TEXT = c(0xFFE8ECF3); DIM = c(0xFF8A93A3)
+            ACCENT = c(0xFFFF4F8B); REC = c(0xFFFF3B3B); PLAY = c(0xFF3DDC84); YELLOW = c(0xFFFFD23F); BLUE = c(0xFF4FC3F7)
+            LCD = c(0xFF08161B); LCD_TEXT = c(0xFF5CF2D6)
+            SLOT = c(0xFF07090C); INK = c(0xFF0B0D11); CAP = c(0xFFD9DEE7); LANE_ALT = c(0xFF131720)
+            RULER = c(0xFF0A0D12); TRANSPORT = c(0xFF0A0C10); MASTER = c(0xFF1D2230)
+            REC_DIM = c(0xFFB04050); CLIP_OFF = c(0xFF2A303B)
+            TRACK = intArrayOf(c(0xFFFF6B6B), c(0xFFFFB84D), c(0xFF2EC4B6), c(0xFF9B8CFF))
+        } else {
+            BG = c(0xFFEEF1F6); PANEL = c(0xFFFFFFFF); PANEL2 = c(0xFFE4E9F1); LINE = c(0xFFC9D1DD)
+            TEXT = c(0xFF161A22); DIM = c(0xFF5E6775)
+            ACCENT = c(0xFFE0306F); REC = c(0xFFE02828); PLAY = c(0xFF1FA35C); YELLOW = c(0xFFE8B100); BLUE = c(0xFF1E88C7)
+            LCD = c(0xFF13202A); LCD_TEXT = c(0xFF5CF2D6)
+            SLOT = c(0xFFD3D9E3); INK = c(0xFF11141A); CAP = c(0xFF3A4252); LANE_ALT = c(0xFFF5F7FA)
+            RULER = c(0xFFE4E9F1); TRANSPORT = c(0xFFE4E9F1); MASTER = c(0xFFF4F6FA)
+            REC_DIM = c(0xFFD06070); CLIP_OFF = c(0xFFD3D9E3)
+            TRACK = intArrayOf(c(0xFFE5484D), c(0xFFE08A00), c(0xFF12A594), c(0xFF6E5BEF))
+        }
+    }
 
     fun withAlpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).roundToInt().coerceIn(0, 255) shl 24)
 }
@@ -81,11 +103,11 @@ class KnobView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, dp(62f).roundToInt())
+        setMeasuredDimension(w, dp(56f).roundToInt())
     }
 
     override fun onDraw(c: Canvas) {
-        val labelH = dp(14f)
+        val labelH = dp(13f)
         val size = min(width.toFloat() - dp(6f), height - labelH - dp(4f))
         val cx = width / 2f
         val cy = dp(2f) + size / 2
@@ -114,9 +136,12 @@ class KnobView(
         val ir = r - dp(5f)
         c.drawLine(cx + (cos(ang) * ir * 0.35).toFloat(), cy + (sin(ang) * ir * 0.35).toFloat(),
             cx + (cos(ang) * ir).toFloat(), cy + (sin(ang) * ir).toFloat(), paint)
-        text.textSize = dp(10f)
+        text.textSize = dp(9f)
         text.color = if (dragging) Pal.TEXT else Pal.DIM
-        c.drawText(if (dragging) format(value) else label, cx, height - dp(3f), text)
+        val s = if (dragging) format(value) else label
+        val tw = text.measureText(s)
+        if (tw > width - dp(2f)) text.textSize = text.textSize * (width - dp(2f)) / tw
+        c.drawText(s, cx, height - dp(3f), text)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -195,7 +220,7 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
             c.drawLine(cx + dp(6f), y, cx + dp(10f), y, p)
         }
         // Slot
-        p.color = 0xFF0C0B08.toInt()
+        p.color = Pal.SLOT
         rect.set(cx - dp(2f), y0, cx + dp(2f), y1)
         c.drawRoundRect(rect, dp(2f), dp(2f), p)
         val y = y1 - norm * (y1 - y0)
@@ -203,10 +228,10 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
         rect.set(cx - dp(2f), y, cx + dp(2f), y1)
         c.drawRoundRect(rect, dp(2f), dp(2f), p)
         // Cap
-        p.color = if (dragging) Pal.TEXT else 0xFFCFC7B3.toInt()
+        p.color = if (dragging) Pal.ACCENT else Pal.CAP
         rect.set(cx - dp(13f), y - dp(9f), cx + dp(13f), y + dp(9f))
         c.drawRoundRect(rect, dp(3f), dp(3f), p)
-        p.color = 0xFF2A2620.toInt()
+        p.color = Pal.SLOT
         c.drawRect(cx - dp(11f), y - dp(1f), cx + dp(11f), y + dp(1f), p)
         // Value
         t.textSize = dp(10f)
@@ -281,7 +306,7 @@ class MeterView(ctx: Context, private val bars: Int = 1) : View(ctx) {
         val mh = h - clipH - dp(1f)
         for (b in 0 until bars) {
             val x = b * (bw + gap)
-            p.color = 0xFF0C0B08.toInt()
+            p.color = Pal.SLOT
             c.drawRect(x, clipH + dp(1f), x + bw, h, p)
             val top = h - level[b] * mh
             // Draw in colour zones: green to -12 dB, yellow to -3 dB, red above.
@@ -296,7 +321,7 @@ class MeterView(ctx: Context, private val bars: Int = 1) : View(ctx) {
                 p.color = Pal.TEXT
                 c.drawRect(x, hy - dp(1f), x + bw, hy, p)
             }
-            p.color = if (clip) Pal.REC else 0xFF33302A.toInt()
+            p.color = if (clip) Pal.REC else Pal.CLIP_OFF
             c.drawRect(x, 0f, x + bw, clipH, p)
         }
     }
@@ -340,8 +365,11 @@ class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, 
         }
         c.drawRoundRect(r, dp(6f), dp(6f), p)
         t.textSize = dp(sizeSp)
+        val maxW = width - dp(8f)
+        val tw = t.measureText(text)
+        if (tw > maxW && maxW > 0) t.textSize = t.textSize * maxW / tw
         t.color = when {
-            lit -> 0xFF14120E.toInt()
+            lit -> Pal.INK
             dimmed -> Pal.withAlpha(Pal.DIM, 0.5f)
             else -> Pal.TEXT
         }
@@ -379,7 +407,7 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
             c.drawRect(r.left + dp(10f), r.bottom - dp(5f), r.right - dp(10f), r.bottom - dp(3f), p)
         }
         p.color = when (kind) {
-            Kind.REC -> if (on) Pal.REC else 0xFFB8483A.toInt()
+            Kind.REC -> if (on) Pal.REC else Pal.REC_DIM
             Kind.PLAY -> if (on) Pal.PLAY else Pal.TEXT
             else -> Pal.TEXT
         }

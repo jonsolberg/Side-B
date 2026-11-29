@@ -21,7 +21,7 @@ Everything runs on the phone – no accounts, no network, no ads.
   adapter, or the phone microphone. Automatic switching when you plug in. Each track picks its input
   channel (1, 2, … or 1+2 summed), so you can record several tracks at once from a multi-channel device
 - **Transport:** play, stop, record, return to start, bar-wise rewind/forward, tap the tape to locate
-- **Recording:** arm one or more tracks (R), count-in (off/1/2 bars), metronome (off/while recording/always,
+- **Recording:** arm one or more tracks (the round button on each lane of the tape, or R on the strip), count-in (off/1/2 bars), metronome (off/while recording/always,
   with accent and volume), input monitoring per track (MON), auto-arm of the first empty track
 - **Punch in/out** between the IN and OUT locators, **loop** playback (also loop-recording), locators
   draggable on the ruler and snapping to beats
@@ -38,7 +38,8 @@ Everything runs on the phone – no accounts, no network, no ads.
   the whole song or between the locators – save to a folder or share directly
 - **Projects:** new, open, rename, duplicate, delete, autosave. Back up or move a project as a `.sideb` file
   (a zip with the settings and a WAV per track) and import it again
-- Tempo and metre with tap tempo, bar/beat counter, English and Swedish
+- Tempo and metre with tap tempo, bar/beat counter
+- Dark, light or automatic theme, English and Swedish, and a full manual inside the app (⋮ → Manual)
 
 ## Tips
 
@@ -51,7 +52,7 @@ Everything runs on the phone – no accounts, no network, no ads.
 
 ## Download
 
-**[Download the latest APK](https://github.com/jonsolberg/side_b/releases/latest/download/SideB.apk)** · [all releases](https://github.com/jonsolberg/side_b/releases)
+**[Download the latest APK](https://github.com/jonsolberg/Side-B/releases/latest/download/SideB.apk)** · [all releases](https://github.com/jonsolberg/Side-B/releases)
 
 To install the APK, allow your browser or file manager to *install unknown apps* when Android asks.
 

@@ -236,11 +236,13 @@ object Dialogs {
         val p = a.project ?: return
         val t = p.tracks[track]
         val items = arrayOf(
+            a.getString(if (t.armed) R.string.disarm_track else R.string.arm_track),
             a.getString(R.string.rename), a.getString(R.string.track_input),
             a.getString(R.string.import_audio), a.getString(R.string.bounce_here), a.getString(R.string.clear_track)
         )
         a.builder().setTitle(a.getString(R.string.track_title, track + 1, t.name)).setItems(items) { _, which ->
-            when (which) {
+            when (which - 1) {
+                -1 -> a.onArmToggle(track)
                 0 -> a.prompt(R.string.rename, t.name) { t.name = it; a.refreshAll(); a.saveSoon() }
                 1 -> inputPick(a, track)
                 2 -> {
@@ -410,6 +412,16 @@ object Dialogs {
         val p = a.project ?: return
         val e = a.engine
         val box = a.vbox()
+        var dlg: AlertDialog? = null
+        a.header(box, R.string.appearance)
+        val themes = listOf("auto", "dark", "light")
+        a.radios(box, listOf(a.getString(R.string.theme_auto), a.getString(R.string.theme_dark), a.getString(R.string.theme_light)),
+            themes.indexOf(a.prefs.getString("theme", "auto")).coerceAtLeast(0)) {
+            a.prefs.edit().putString("theme", themes[it]).apply()
+            dlg?.dismiss()
+            a.saveNow()
+            a.recreate()
+        }
         a.header(box, R.string.input)
         val prefs = listOf(AudioEngine.INPUT_AUTO, AudioEngine.INPUT_MIC, AudioEngine.INPUT_USB)
         a.radios(box, listOf(a.getString(R.string.input_auto), a.getString(R.string.input_mic), a.getString(R.string.input_usb)),
@@ -478,7 +490,7 @@ object Dialogs {
         })
         a.note(box, a.getString(R.string.click_volume))
         box.addView(vol)
-        a.builder().setTitle(R.string.title_settings).setView(a.scrolled(box))
+        dlg = a.builder().setTitle(R.string.title_settings).setView(a.scrolled(box))
             .setPositiveButton(R.string.close, null).show()
     }
 
@@ -501,12 +513,15 @@ object Dialogs {
     fun about(a: MainActivity) {
         val box = a.vbox()
         a.note(box, a.getString(R.string.about_text, BuildConfig.VERSION_NAME))
-        val gh = PillButton(a, a.getString(R.string.github), Pal.TEXT, 12f)
-        gh.setOnClickListener { open(a, "https://github.com/jonsolberg/side_b") }
-        val kofi = PillButton(a, a.getString(R.string.support_me), Pal.ACCENT, 12f)
+        val kofi = PillButton(a, a.getString(R.string.support_me), Pal.ACCENT, 13f).apply { checked = true }
         kofi.setOnClickListener { open(a, "https://ko-fi.com/jonsolberg") }
+        val manual = PillButton(a, a.getString(R.string.manual_button), Pal.TEXT, 12f)
+        manual.setOnClickListener { a.openManual() }
+        val gh = PillButton(a, a.getString(R.string.github), Pal.TEXT, 12f)
+        gh.setOnClickListener { open(a, "https://github.com/jonsolberg/Side-B") }
+        box.addView(kofi, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(46f)))
+        box.addView(manual, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
         box.addView(gh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
-        box.addView(kofi, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
         a.note(box, a.getString(R.string.license_text))
         a.builder().setTitle(R.string.app_name).setView(a.scrolled(box))
             .setPositiveButton(R.string.close, null).show()

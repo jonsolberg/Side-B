@@ -17,6 +17,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -28,7 +29,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -101,9 +101,15 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     // ======================= Lifecycle =======================
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (BuildConfig.DEBUG) intent?.getStringExtra("theme")?.let { prefs.edit().putString("theme", it).commit() }
+        val mode = prefs.getString("theme", "auto")
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = mode == "dark" || (mode != "light" && night)
+        Pal.apply(dark)
+        setTheme(if (dark) R.style.Theme_SideB else R.style.Theme_SideB_Light)
         super.onCreate(savedInstanceState)
         Studio.init(this)
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         engine.inputPref = prefs.getString("inputPref", AudioEngine.INPUT_AUTO) ?: AudioEngine.INPUT_AUTO
         engine.latencyAuto = prefs.getBoolean("latencyAuto", true)
         engine.manualLatencyMs = prefs.getFloat("latencyMs", 0f)
@@ -114,13 +120,20 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             window.navigationBarColor = Pal.BG
         }
         setContentView(buildUi())
+        if (!dark) lightSystemBars()
 
-        val p = Studio.project ?: run {
-            val last = prefs.getString("lastProject", null)
-            val loaded = try { if (last != null && Studio.store.exists(last)) Studio.store.open(last) else null } catch (_: Exception) { null }
-            loaded ?: Studio.store.create(newProjectName())
+        val current = Studio.project
+        if (current != null && engine.project === current) {
+            // Re-created (e.g. after a theme change): keep the engine, the position and the undo history.
+            bindProject()
+        } else {
+            val p = current ?: run {
+                val last = prefs.getString("lastProject", null)
+                val loaded = try { if (last != null && Studio.store.exists(last)) Studio.store.open(last) else null } catch (_: Exception) { null }
+                loaded ?: Studio.store.create(newProjectName())
+            }
+            openProject(p, force = true)
         }
-        openProject(p, force = true)
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) runDemo(intent.getStringExtra("shot") ?: "main")
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -175,6 +188,16 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun lightSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val f = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(f, f)
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
+
     // ======================= Projects =======================
 
     fun newProjectName(): String =
@@ -196,6 +219,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "export" -> Dialogs.export(this)
                 "projects" -> Dialogs.projects(this)
                 "track" -> Dialogs.trackMenu(this, 3)
+                "manual" -> openManual()
+                "about" -> Dialogs.about(this)
             }
         }, 2500)
     }
@@ -288,7 +313,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         scroll.isFillViewport = true
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
-        content.setPadding(dpi(6f), 0, dpi(6f), dpi(6f))
+        content.setPadding(dpi(4f), 0, dpi(4f), dpi(6f))
         scroll.addView(content)
 
         // Counter row
@@ -358,29 +383,24 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         tabs.addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(tabs)
 
-        // Desk
+        // Desk: four strips and the master share the width, so everything fits on a phone.
         val desk = LinearLayout(this)
         desk.setPadding(0, dpi(4f), 0, 0)
         for (i in 0 until TrackState.TRACKS) {
             val s = ChannelStrip(this, i, this)
             strips.add(s)
-            desk.addView(s, LinearLayout.LayoutParams(dpi(76f), ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dpi(4f) })
+            desk.addView(s, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dpi(3f) })
         }
         master = MasterStrip(this, { Dialogs.effects(this) }) { saveSoon() }
-        desk.addView(master, LinearLayout.LayoutParams(dpi(76f), ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        // Narrow phones scroll the desk sideways instead of squeezing it.
-        val hs = HorizontalScrollView(this)
-        hs.isFillViewport = true
-        hs.isHorizontalScrollBarEnabled = false
-        hs.addView(desk, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        content.addView(hs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        desk.addView(master, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        content.addView(desk, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setEqPage(false)
 
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         // --- Transport ---
         val transport = LinearLayout(this)
-        transport.setBackgroundColor(0xFF0F0D0A.toInt())
+        transport.setBackgroundColor(Pal.TRANSPORT)
         transport.setPadding(dpi(4f), dpi(4f), dpi(4f), dpi(4f))
         fun key(kind: TransportKey.Kind, desc: Int, action: () -> Unit): TransportKey {
             val k = TransportKey(this, kind)
@@ -405,6 +425,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private fun iconButton(icon: Int, desc: Int, onClick: () -> Unit): ImageButton {
         val b = ImageButton(this)
         b.setImageResource(icon)
+        b.setColorFilter(Pal.TEXT)
         b.contentDescription = getString(desc)
         b.setBackgroundResource(android.R.drawable.list_selector_background)
         b.setOnClickListener { onClick() }
@@ -423,7 +444,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val m = PopupMenu(this, anchor)
         val items = listOf(
             R.string.menu_projects, R.string.menu_new_project, R.string.menu_effects, R.string.menu_bounce,
-            R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit, R.string.menu_about
+            R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit, R.string.menu_manual, R.string.menu_about
         )
         items.forEachIndexed { i, r -> m.menu.add(0, r, i, r) }
         m.setOnMenuItemClickListener { item ->
@@ -435,6 +456,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 R.string.menu_tempo -> Dialogs.tempo(this)
                 R.string.menu_settings -> Dialogs.settings(this)
                 R.string.menu_zoom_fit -> timeline.zoomToFit()
+                R.string.menu_manual -> openManual()
                 R.string.menu_about -> Dialogs.about(this)
             }
             true
@@ -493,6 +515,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         redoBtn.isEnabled = r != null && !engine.busy
         redoBtn.alpha = if (redoBtn.isEnabled) 1f else 0.35f
     }
+
+    fun openManual() = startActivity(Intent(this, ManualActivity::class.java))
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
@@ -609,4 +633,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     }
 
     override fun onLaneLongPress(track: Int) = Dialogs.trackMenu(this, track)
+
+    override fun onArmToggle(track: Int) {
+        val t = project?.tracks?.get(track) ?: return
+        t.armed = !t.armed
+        strips[track].refreshButtons()
+        timeline.invalidate()
+    }
 }

@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF16140F</color>
-    <color name="panel">#FF221F19</color>
-    <color name="accent">#FFFF8A3D</color>
-    <color name="cream">#FFEFE7D4</color>
-    <color name="rec">#FFE8412F</color>
-    <color name="icon_bg">#FF1E1B16</color>
+    <color name="bg_dark">#FF0E1116</color>
+    <color name="bg_light">#FFEEF1F6</color>
+    <color name="accent_dark">#FFFF4F8B</color>
+    <color name="accent_light">#FFE0306F</color>
+    <color name="icon_bg">#FF0E1116</color>
 </resources>

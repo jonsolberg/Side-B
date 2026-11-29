@@ -14,12 +14,15 @@ adb shell settings put global hide_error_dialogs 1
 sleep 45   # let the launcher settle, so it doesn't pop an "isn't responding" dialog
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
 mkdir -p docs
-for s in main mixer eq fx export projects; do
-  adb shell am start -S -W -n $PKG/.MainActivity --ez demo true --es shot $s
-  sleep 8
+# name:screen:theme
+for spec in main:main:dark mixer:mixer:dark eq:eq:dark fx:fx:dark export:export:dark projects:projects:dark \
+            manual:manual:dark about:about:dark light:main:light light-mixer:eq:light; do
+  IFS=: read name shot theme <<< "$spec"
+  adb shell am start -S -W -n $PKG/.MainActivity --ez demo true --es shot $shot --es theme $theme
+  sleep 9
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
   sleep 1
-  adb exec-out screencap -p > docs/screenshot-$s.png
+  adb exec-out screencap -p > docs/screenshot-$name.png
 done
 adb logcat -d -s AndroidRuntime:E > docs/crash.log || true
 ls -la docs

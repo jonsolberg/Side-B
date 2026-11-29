@@ -85,7 +85,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     init {
         orientation = VERTICAL
         background = panelBackground(ctx)
-        val pad = ctx.dpi(3f)
+        val pad = ctx.dpi(2f)
         setPadding(pad, pad, pad, pad)
 
         name.setTextColor(color)
@@ -116,10 +116,10 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         val faderRow = LinearLayout(ctx)
         faderRow.orientation = HORIZONTAL
         faderRow.addView(fader, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        faderRow.addView(meter, LayoutParams(ctx.dpi(7f), LayoutParams.MATCH_PARENT).apply {
+        faderRow.addView(meter, LayoutParams(ctx.dpi(6f), LayoutParams.MATCH_PARENT).apply {
             topMargin = ctx.dpi(18f); bottomMargin = ctx.dpi(6f); rightMargin = ctx.dpi(2f)
         })
-        addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(180f)))
+        addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(170f)))
 
         val row1 = LinearLayout(ctx)
         row1.addView(rec, LayoutParams(0, ctx.dpi(32f), 1f))
@@ -179,7 +179,7 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
 
     init {
         orientation = VERTICAL
-        background = panelBackground(ctx, 0xFF29251E.toInt())
+        background = panelBackground(ctx, Pal.MASTER)
         val pad = ctx.dpi(3f)
         setPadding(pad, pad, pad, pad)
         val title = TextView(ctx).apply {
@@ -204,10 +204,10 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         addView(spacer, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val faderRow = LinearLayout(ctx)
         faderRow.addView(fader, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        faderRow.addView(meter, LayoutParams(ctx.dpi(11f), LayoutParams.MATCH_PARENT).apply {
+        faderRow.addView(meter, LayoutParams(ctx.dpi(9f), LayoutParams.MATCH_PARENT).apply {
             topMargin = ctx.dpi(18f); bottomMargin = ctx.dpi(6f); rightMargin = ctx.dpi(2f)
         })
-        addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(180f)))
+        addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(170f)))
         val clip = PillButton(ctx, ctx.getString(R.string.b_clip_reset), Pal.REC, 9f)
         clip.setOnClickListener { meter.reset() }
         addView(clip, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(64f)))
