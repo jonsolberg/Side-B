@@ -11,7 +11,10 @@ Everything runs on the phone – no accounts, no network, no ads.
   <img src="docs/screenshot-main.png" width="200" alt="The tape with four tracks, locators and the transport">
   <img src="docs/screenshot-eq.png" width="200" alt="The mixer on the EQ page, playing">
   <img src="docs/screenshot-fx.png" width="200" alt="Reverb and delay settings">
+  <br>
   <img src="docs/screenshot-export.png" width="200" alt="Export: mix, separate tracks or a project backup">
+  <img src="docs/screenshot-manual.png" width="200" alt="The manual inside the app">
+  <img src="docs/screenshot-light.png" width="200" alt="Light theme">
 </p>
 
 ## Features
