@@ -312,7 +312,7 @@ object Dialogs {
         // −12 % … +12 % in 0.1 % steps
         val sb = SeekBar(a).apply { max = 240; progress = ((p.speed - 0.88f) * 1000).roundToInt().coerceIn(0, 240) }
         fun show() {
-            txt.text = a.speedLabel(p.speed)
+            txt.text = String.format(java.util.Locale.getDefault(), "%+.1f %%", (p.speed - 1f) * 100f)
             val st = 12 * ln(p.speed.toDouble()) / ln(2.0)
             sub.text = a.getString(R.string.speed_sub, String.format(java.util.Locale.getDefault(), "%+.2f", st), a.formatBpm(p.bpm * p.speed))
             a.refreshAll()
