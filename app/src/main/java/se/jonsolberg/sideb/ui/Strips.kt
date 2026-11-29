@@ -98,9 +98,10 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         name.ellipsize = TextUtils.TruncateAt.END
         // Looks like a button: outlined in the track colour, with a ▾ and a ripple when tapped.
         name.setPadding(ctx.dpi(4f), ctx.dpi(5f), ctx.dpi(2f), ctx.dpi(5f))
+        val tc = color
         val shape = GradientDrawable().apply {
-            setColor(Pal.withAlpha(color, 0.12f))
-            setStroke(ctx.dpi(1f), Pal.withAlpha(color, 0.55f))
+            setColor(Pal.withAlpha(tc, 0.12f))
+            setStroke(ctx.dpi(1f), Pal.withAlpha(tc, 0.55f))
             cornerRadius = ctx.dp(6f)
         }
         name.background = RippleDrawable(ColorStateList.valueOf(Pal.withAlpha(color, 0.35f)), shape, null)
