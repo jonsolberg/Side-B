@@ -147,6 +147,10 @@ object DemoSong {
         p.locIn = (4 * bar).toLong()
         p.locOut = (8 * bar).toLong()
         p.loop = true
+        p.markers.add(se.jonsolberg.sideb.project.Marker("Verse", 0))
+        p.markers.add(se.jonsolberg.sideb.project.Marker("Chorus", (8 * bar).toLong()))
+        p.markers.add(se.jonsolberg.sideb.project.Marker("Outro", (14 * bar).toLong()))
+        p.tracks[2].comp = 0.35f
         p.save()
         return p
     }

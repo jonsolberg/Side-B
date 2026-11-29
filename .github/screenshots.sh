@@ -16,7 +16,8 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
 mkdir -p docs
 # name:screen:theme
 for spec in main:main:dark mixer:mixer:dark eq:eq:dark fx:fx:dark export:export:dark projects:projects:dark \
-            manual:manual:dark about:about:dark light:main:light light-mixer:eq:light; do
+            manual:manual:dark about:about:dark light:main:light light-mixer:eq:light \
+            speed:speed:dark tuner:tuner:dark settings:settings:dark input:input:dark markers:markers:dark; do
   IFS=: read name shot theme <<< "$spec"
   adb shell am start -S -W -n $PKG/.MainActivity --ez demo true --es shot $shot --es theme $theme
   sleep 9
