@@ -1,0 +1,667 @@
+/*
+ * Side B – a four-track portastudio for Android
+ * Copyright (C) 2026 Jon Solberg
+ * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
+ */
+package se.jonsolberg.sideb
+
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.DocumentsContract
+import android.text.InputType
+import android.text.format.DateUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.NumberPicker
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import se.jonsolberg.sideb.audio.AudioEngine
+import se.jonsolberg.sideb.audio.DelaySync
+import se.jonsolberg.sideb.audio.Offline
+import se.jonsolberg.sideb.io.ShareProvider
+import se.jonsolberg.sideb.project.ProjectInfo
+import se.jonsolberg.sideb.project.TrackState
+import se.jonsolberg.sideb.ui.Fmt
+import se.jonsolberg.sideb.ui.KnobView
+import se.jonsolberg.sideb.ui.Pal
+import se.jonsolberg.sideb.ui.PillButton
+import se.jonsolberg.sideb.ui.dpi
+import se.jonsolberg.sideb.ui.knob
+import java.io.File
+import kotlin.math.roundToInt
+
+/** All dialogs and the jobs they start. */
+object Dialogs {
+
+    // ---------------- helpers ----------------
+
+    private fun MainActivity.builder() = AlertDialog.Builder(this)
+
+    private fun MainActivity.vbox(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dpi(20f), dpi(8f), dpi(20f), dpi(4f))
+    }
+
+    private fun MainActivity.header(parent: LinearLayout, text: Int) {
+        parent.addView(TextView(this).apply {
+            setText(text); setTextColor(Pal.ACCENT); textSize = 13f
+            setPadding(0, dpi(14f), 0, dpi(4f))
+        })
+    }
+
+    private fun MainActivity.note(parent: LinearLayout, text: String) {
+        parent.addView(TextView(this).apply {
+            this.text = text; setTextColor(Pal.DIM); textSize = 12f
+            setPadding(0, dpi(2f), 0, dpi(4f))
+        })
+    }
+
+    private fun MainActivity.radios(parent: LinearLayout, labels: List<String>, selected: Int, onPick: (Int) -> Unit): RadioGroup {
+        val g = RadioGroup(this)
+        labels.forEachIndexed { i, l ->
+            g.addView(RadioButton(this).apply { text = l; id = View.generateViewId(); tag = i })
+        }
+        (g.getChildAt(selected.coerceIn(0, labels.size - 1)) as RadioButton).isChecked = true
+        g.setOnCheckedChangeListener { grp, id -> onPick(grp.findViewById<View>(id).tag as Int) }
+        parent.addView(g)
+        return g
+    }
+
+    private fun MainActivity.scrolled(v: View) = ScrollView(this).apply { addView(v) }
+
+    private fun MainActivity.prompt(title: Int, initial: String, onOk: (String) -> Unit) {
+        val et = EditText(this).apply {
+            setText(initial); setSelectAllOnFocus(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        val box = vbox(); box.addView(et)
+        val d = builder().setTitle(title).setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ -> et.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onOk) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        d.show()
+        et.requestFocus()
+    }
+
+    /** Runs offline work with a progress dialog. */
+    fun job(a: MainActivity, title: Int, work: ((Float) -> Unit) -> Unit, done: () -> Unit = {}) {
+        val bar = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
+        val box = a.vbox(); box.addView(bar)
+        val dlg = a.builder().setTitle(title).setView(box).setCancelable(false).show()
+        val prog = FloatArray(1)
+        val ticker = object : Runnable {
+            override fun run() { bar.progress = (prog[0] * 1000).roundToInt(); a.handler.postDelayed(this, 100) }
+        }
+        a.handler.post(ticker)
+        a.engine.runJob({ work { prog[0] = it } }) { err ->
+            a.handler.removeCallbacks(ticker)
+            try { dlg.dismiss() } catch (_: Exception) { }
+            if (err != null) a.toast(a.getString(R.string.msg_failed, err.message ?: err.javaClass.simpleName))
+            else done()
+            a.timeline.invalidate()
+            a.refreshAll()
+            a.saveNow()
+        }
+    }
+
+    fun undo(a: MainActivity) = job(a, R.string.undo, { a.engine.undoNow() })
+    fun redo(a: MainActivity) = job(a, R.string.redo, { a.engine.redoNow() })
+
+    // ---------------- projects ----------------
+
+    fun projects(a: MainActivity) {
+        a.saveNow()
+        val list = Studio.store.list()
+        val current = a.project?.id
+        val lv = ListView(a)
+        val adapter = object : ArrayAdapter<ProjectInfo>(a, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                val info = getItem(position)!!
+                val t1 = v.findViewById<TextView>(android.R.id.text1)
+                val t2 = v.findViewById<TextView>(android.R.id.text2)
+                t1.text = if (info.id == current) "● ${info.name}" else info.name
+                t1.setTextColor(if (info.id == current) Pal.ACCENT else Pal.TEXT)
+                val secs = info.lengthFrames / AudioEngine.SR
+                t2.text = a.getString(
+                    R.string.project_sub,
+                    DateUtils.getRelativeTimeSpanString(info.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+                    secs / 60, secs % 60
+                )
+                return v
+            }
+        }
+        lv.adapter = adapter
+        val dlg = a.builder().setTitle(R.string.menu_projects).setView(lv)
+            .setPositiveButton(R.string.new_project) { _, _ -> newProject(a) }
+            .setNeutralButton(R.string.import_backup) { _, _ -> pickBackup(a) }
+            .setNegativeButton(R.string.close, null)
+            .create()
+        lv.setOnItemClickListener { _, _, pos, _ ->
+            dlg.dismiss()
+            val info = list[pos]
+            if (info.id != current) {
+                try { a.openProject(Studio.store.open(info.id)) } catch (e: Exception) { a.toast(a.getString(R.string.msg_failed, e.message ?: "")) }
+            }
+        }
+        lv.setOnItemLongClickListener { _, _, pos, _ ->
+            dlg.dismiss()
+            projectMenu(a, list[pos])
+            true
+        }
+        dlg.show()
+    }
+
+    private fun projectMenu(a: MainActivity, info: ProjectInfo) {
+        val items = arrayOf(
+            a.getString(R.string.rename), a.getString(R.string.duplicate),
+            a.getString(R.string.export_backup), a.getString(R.string.delete)
+        )
+        a.builder().setTitle(info.name).setItems(items) { _, which ->
+            val isCurrent = info.id == a.project?.id
+            when (which) {
+                0 -> a.prompt(R.string.rename, info.name) { name ->
+                    if (isCurrent) { a.project?.name = name; a.saveNow(); a.refreshAll() } else Studio.store.rename(info.id, name)
+                }
+                1 -> {
+                    a.project?.save()
+                    val id = Studio.store.duplicate(info.id, a.getString(R.string.copy_of, info.name))
+                    a.openProject(Studio.store.open(id))
+                }
+                2 -> {
+                    if (!isCurrent) a.openProject(Studio.store.open(info.id))
+                    a.handler.postDelayed({ exportBackupChooser(a) }, 300)
+                }
+                3 -> a.builder().setTitle(R.string.delete_project_title)
+                    .setMessage(a.getString(R.string.delete_project_msg, info.name))
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        if (isCurrent) {
+                            val other = Studio.store.list().firstOrNull { it.id != info.id }
+                            val next = if (other != null) Studio.store.open(other.id) else Studio.store.create(a.newProjectName())
+                            a.openProject(next) { Studio.store.delete(info.id) }
+                        } else Studio.store.delete(info.id)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+        }.show()
+    }
+
+    fun newProject(a: MainActivity) {
+        a.prompt(R.string.new_project, a.newProjectName()) { name ->
+            a.openProject(Studio.store.create(name))
+        }
+    }
+
+    private fun pickBackup(a: MainActivity) {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        start(a, i, MainActivity.REQ_IMPORT_BACKUP)
+    }
+
+    fun doImportBackup(a: MainActivity, uri: Uri) {
+        var id: String? = null
+        job(a, R.string.importing, { _ ->
+            a.contentResolver.openInputStream(uri)!!.use { id = Studio.store.importBackup(it) }
+        }) {
+            id?.let { a.openProject(Studio.store.open(it)) }
+        }
+    }
+
+    private fun start(a: MainActivity, i: Intent, req: Int) {
+        try {
+            @Suppress("DEPRECATION")
+            a.startActivityForResult(i, req)
+        } catch (_: ActivityNotFoundException) {
+            a.toast(a.getString(R.string.msg_no_file_app))
+        }
+    }
+
+    // ---------------- tracks ----------------
+
+    fun trackMenu(a: MainActivity, track: Int) {
+        val p = a.project ?: return
+        val t = p.tracks[track]
+        val items = arrayOf(
+            a.getString(R.string.rename), a.getString(R.string.track_input),
+            a.getString(R.string.import_audio), a.getString(R.string.bounce_here), a.getString(R.string.clear_track)
+        )
+        a.builder().setTitle(a.getString(R.string.track_title, track + 1, t.name)).setItems(items) { _, which ->
+            when (which) {
+                0 -> a.prompt(R.string.rename, t.name) { t.name = it; a.refreshAll(); a.saveSoon() }
+                1 -> inputPick(a, track)
+                2 -> {
+                    pendingImportTrack = track
+                    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                    start(a, i, MainActivity.REQ_IMPORT_AUDIO)
+                }
+                3 -> bounce(a, track)
+                4 -> a.builder().setTitle(R.string.clear_track)
+                    .setMessage(a.getString(R.string.clear_track_msg, t.name))
+                    .setPositiveButton(R.string.clear) { _, _ ->
+                        job(a, R.string.clear_track, { a.engine.pushEdit(Offline.clearTrack(a.engine, p, track)) })
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+        }.show()
+    }
+
+    private var pendingImportTrack = 0
+
+    fun doImportAudio(a: MainActivity, uri: Uri) {
+        val p = a.project ?: return
+        val at = a.engine.position.coerceAtLeast(0)
+        val track = pendingImportTrack
+        job(a, R.string.importing, { prog ->
+            a.engine.pushEdit(Offline.importAudio(a, a.engine, p, uri, track, at, prog))
+        }) { a.timeline.zoomToFit() }
+    }
+
+    fun inputPick(a: MainActivity, track: Int) {
+        val p = a.project ?: return
+        val n = maxOf(2, a.engine.inputChannels)
+        val values = (0 until n).toList() + TrackState.INPUT_SUM
+        val labels = values.map {
+            if (it == TrackState.INPUT_SUM) a.getString(R.string.input_sum) else a.getString(R.string.input_n, it + 1)
+        }.toTypedArray()
+        val sel = values.indexOf(p.tracks[track].input).coerceAtLeast(0)
+        a.builder().setTitle(a.getString(R.string.track_input_title, track + 1))
+            .setSingleChoiceItems(labels, sel) { d, which ->
+                p.tracks[track].input = values[which]
+                a.refreshAll(); a.saveSoon(); d.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    fun bounce(a: MainActivity, target: Int?) {
+        val p = a.project ?: return
+        val box = a.vbox()
+        a.header(box, R.string.bounce_sources)
+        val checks = (0 until TrackState.TRACKS).map { i ->
+            CheckBox(a).apply {
+                text = a.getString(R.string.track_title, i + 1, p.tracks[i].name)
+                isChecked = i != target && !p.tracks[i].buffer.isEmpty()
+                box.addView(this)
+            }
+        }
+        a.header(box, R.string.bounce_target)
+        var tgt = target ?: (0 until TrackState.TRACKS).firstOrNull { p.tracks[it].buffer.isEmpty() } ?: 3
+        a.radios(box, (0 until TrackState.TRACKS).map { a.getString(R.string.track_title, it + 1, p.tracks[it].name) }, tgt) { tgt = it }
+        a.header(box, R.string.range)
+        var range = 0
+        a.radios(box, listOf(a.getString(R.string.range_song), a.getString(R.string.range_locators)), 0) { range = it }
+        val fx = CheckBox(a).apply { text = a.getString(R.string.bounce_with_fx); box.addView(this) }
+        val clear = CheckBox(a).apply { text = a.getString(R.string.bounce_clear_sources); box.addView(this) }
+        a.note(box, a.getString(R.string.bounce_note))
+        a.builder().setTitle(R.string.menu_bounce).setView(a.scrolled(box))
+            .setPositiveButton(R.string.bounce) { _, _ ->
+                var mask = 0
+                checks.forEachIndexed { i, c -> if (c.isChecked) mask = mask or (1 shl i) }
+                if (mask == 0) { a.toast(a.getString(R.string.msg_pick_sources)); return@setPositiveButton }
+                val r = if (range == 0) Offline.songRange(p) else Offline.locatorRange(p)
+                job(a, R.string.bouncing, { prog ->
+                    a.engine.pushEdit(Offline.bounce(a.engine, p, mask, tgt, r, fx.isChecked, clear.isChecked, prog))
+                })
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    // ---------------- tempo / effects / settings ----------------
+
+    fun tempo(a: MainActivity) {
+        val p = a.project ?: return
+        val box = a.vbox()
+        val row = LinearLayout(a).apply { gravity = Gravity.CENTER }
+        val bpm = NumberPicker(a).apply { minValue = 30; maxValue = 300; value = p.bpm.roundToInt(); wrapSelectorWheel = false }
+        val bpb = NumberPicker(a).apply { minValue = 1; maxValue = 12; value = p.beatsPerBar; wrapSelectorWheel = false }
+        row.addView(bpm)
+        row.addView(TextView(a).apply { text = a.getString(R.string.bpm); setPadding(a.dpi(6f), 0, a.dpi(24f), 0) })
+        row.addView(bpb)
+        row.addView(TextView(a).apply { text = a.getString(R.string.beats_per_bar); setPadding(a.dpi(6f), 0, 0, 0) })
+        box.addView(row)
+        val taps = ArrayList<Long>()
+        val tap = PillButton(a, a.getString(R.string.tap_tempo), Pal.ACCENT, 13f)
+        tap.setOnClickListener {
+            val now = SystemClock.uptimeMillis()
+            if (taps.isNotEmpty() && now - taps.last() > 2000) taps.clear()
+            taps.add(now)
+            if (taps.size > 5) taps.removeAt(0)
+            if (taps.size >= 2) {
+                val avg = (taps.last() - taps.first()).toDouble() / (taps.size - 1)
+                bpm.value = (60000.0 / avg).roundToInt().coerceIn(30, 300)
+            }
+        }
+        box.addView(tap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(48f)))
+        a.note(box, a.getString(R.string.tempo_note))
+        a.builder().setTitle(R.string.menu_tempo).setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                p.bpm = bpm.value.toFloat(); p.beatsPerBar = bpb.value
+                a.refreshAll(); a.saveSoon()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    fun effects(a: MainActivity) {
+        val p = a.project ?: return
+        val f = p.fx
+        val box = a.vbox()
+        fun row(vararg knobs: View): LinearLayout {
+            val r = LinearLayout(a)
+            knobs.forEach { r.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
+            box.addView(r)
+            return r
+        }
+        fun k(label: Int, n: Pair<(Float) -> Float, (Float) -> Float>, def: Float, v: Float, fmt: (Float) -> String, set: (Float) -> Unit): KnobView =
+            knob(a, a.getString(label), n, def, fmt) { set(it); a.saveSoon() }.apply { setValue(v) }
+
+        a.header(box, R.string.reverb)
+        row(
+            k(R.string.k_size, Fmt.nLin, 0.6f, f.reverbSize, Fmt::pct) { f.reverbSize = it },
+            k(R.string.k_tone, Fmt.nLin, 0.5f, f.reverbTone, Fmt::pct) { f.reverbTone = it },
+            k(R.string.k_return, Fmt.nLin, 0.8f, f.reverbReturn, Fmt::pct) { f.reverbReturn = it }
+        )
+        a.header(box, R.string.delay)
+        val time = k(R.string.k_time, Fmt.nDelayMs, 350f, f.delayMs, Fmt::ms) { f.delayMs = it }
+        row(
+            time,
+            k(R.string.k_feedback, Fmt.nLin, 0.35f, f.delayFeedback, Fmt::pct) { f.delayFeedback = it },
+            k(R.string.k_tone, Fmt.nLin, 0.5f, f.delayTone, Fmt::pct) { f.delayTone = it },
+            k(R.string.k_return, Fmt.nLin, 0.7f, f.delayReturn, Fmt::pct) { f.delayReturn = it }
+        )
+        val syncRow = LinearLayout(a)
+        val sync = PillButton(a, "", Pal.ACCENT, 11f)
+        fun refreshSync() {
+            val s = f.delaySync.coerceIn(0, DelaySync.labels.size - 1)
+            sync.text = if (s == 0) a.getString(R.string.delay_free) else a.getString(R.string.delay_sync_label, DelaySync.labels[s])
+            sync.checked = s != 0
+            time.alpha = if (s == 0) 1f else 0.4f
+            sync.requestLayout(); sync.invalidate()
+        }
+        sync.setOnClickListener { f.delaySync = (f.delaySync + 1) % DelaySync.labels.size; refreshSync(); a.saveSoon() }
+        val pp = PillButton(a, a.getString(R.string.ping_pong), Pal.ACCENT, 11f).apply { checked = f.delayPingPong }
+        pp.setOnClickListener { f.delayPingPong = !f.delayPingPong; pp.checked = f.delayPingPong; a.saveSoon() }
+        syncRow.addView(sync, LinearLayout.LayoutParams(0, a.dpi(38f), 1f))
+        syncRow.addView(pp, LinearLayout.LayoutParams(0, a.dpi(38f), 1f))
+        box.addView(syncRow)
+        refreshSync()
+        a.note(box, a.getString(R.string.fx_note))
+        a.builder().setTitle(R.string.menu_effects).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close) { _, _ -> a.bindProject() }
+            .setOnDismissListener { a.bindProject() }
+            .show()
+    }
+
+    private var calibDialog: AlertDialog? = null
+
+    fun settings(a: MainActivity) {
+        val p = a.project ?: return
+        val e = a.engine
+        val box = a.vbox()
+        a.header(box, R.string.input)
+        val prefs = listOf(AudioEngine.INPUT_AUTO, AudioEngine.INPUT_MIC, AudioEngine.INPUT_USB)
+        a.radios(box, listOf(a.getString(R.string.input_auto), a.getString(R.string.input_mic), a.getString(R.string.input_usb)),
+            prefs.indexOf(e.inputPref).coerceAtLeast(0)) {
+            e.inputPref = prefs[it]
+            a.prefs.edit().putString("inputPref", e.inputPref).apply()
+            e.inputSettingsChanged()
+        }
+        val now = if (e.inputChannels > 0) a.getString(R.string.input_now, e.inputName, e.inputChannels)
+        else a.getString(R.string.input_now_idle)
+        a.note(box, now)
+        a.note(box, a.getString(R.string.input_note))
+
+        a.header(box, R.string.latency)
+        val latText = TextView(a).apply { setTextColor(Pal.TEXT) }
+        val seek = SeekBar(a).apply { max = 400 }
+        val auto = CheckBox(a).apply { text = a.getString(R.string.latency_auto); isChecked = e.latencyAuto }
+        fun refreshLat() {
+            latText.text = a.getString(R.string.latency_value, e.latencyMs)
+            seek.isEnabled = !e.latencyAuto
+            seek.progress = e.latencyMs.roundToInt().coerceIn(0, 400)
+        }
+        auto.setOnCheckedChangeListener { _, c ->
+            if (!c) e.manualLatencyMs = e.latencyMs
+            e.latencyAuto = c
+            a.prefs.edit().putBoolean("latencyAuto", c).putFloat("latencyMs", e.manualLatencyMs).apply()
+            refreshLat()
+        }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                e.manualLatencyMs = v.toFloat()
+                a.prefs.edit().putFloat("latencyMs", e.manualLatencyMs).apply()
+                latText.text = a.getString(R.string.latency_value, e.latencyMs)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar) {}
+            override fun onStopTrackingTouch(sb: SeekBar) {}
+        })
+        box.addView(auto); box.addView(latText); box.addView(seek)
+        val measure = PillButton(a, a.getString(R.string.latency_measure), Pal.ACCENT, 12f)
+        measure.setOnClickListener {
+            calibDialog = a.builder().setTitle(R.string.latency_measure)
+                .setMessage(R.string.latency_measure_msg)
+                .setNegativeButton(android.R.string.cancel) { _, _ -> e.cancelCalibration() }
+                .setCancelable(false)
+                .show()
+            e.calibrate()
+        }
+        box.addView(measure, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        a.note(box, a.getString(R.string.latency_note))
+        refreshLat()
+
+        a.header(box, R.string.count_in)
+        a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.one_bar), a.getString(R.string.two_bars)), p.countInBars) {
+            p.countInBars = it; a.saveSoon()
+        }
+        a.header(box, R.string.metronome)
+        a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.click_when_rec), a.getString(R.string.click_always)), p.clickMode) {
+            p.clickMode = it; a.saveSoon(); a.refreshAll()
+        }
+        val vol = SeekBar(a).apply { max = 100; progress = (p.clickLevel * 100).roundToInt() }
+        vol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { p.clickLevel = v / 100f; a.saveSoon() }
+            override fun onStartTrackingTouch(sb: SeekBar) {}
+            override fun onStopTrackingTouch(sb: SeekBar) {}
+        })
+        a.note(box, a.getString(R.string.click_volume))
+        box.addView(vol)
+        a.builder().setTitle(R.string.menu_settings).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null).show()
+    }
+
+    fun calibrationDone(a: MainActivity, ms: Float?) {
+        try { calibDialog?.dismiss() } catch (_: Exception) { }
+        calibDialog = null
+        val e = a.engine
+        if (ms == null) {
+            a.builder().setTitle(R.string.latency_measure).setMessage(R.string.latency_failed)
+                .setPositiveButton(android.R.string.ok, null).show()
+        } else {
+            e.manualLatencyMs = ms
+            e.latencyAuto = false
+            a.prefs.edit().putBoolean("latencyAuto", false).putFloat("latencyMs", ms).apply()
+            a.builder().setTitle(R.string.latency_measure).setMessage(a.getString(R.string.latency_result, ms))
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
+    }
+
+    fun about(a: MainActivity) {
+        val box = a.vbox()
+        a.note(box, a.getString(R.string.about_text, BuildConfig.VERSION_NAME))
+        val gh = PillButton(a, a.getString(R.string.github), Pal.TEXT, 12f)
+        gh.setOnClickListener { open(a, "https://github.com/jonsolberg/side_b") }
+        val kofi = PillButton(a, a.getString(R.string.support_me), Pal.ACCENT, 12f)
+        kofi.setOnClickListener { open(a, "https://ko-fi.com/jonsolberg") }
+        box.addView(gh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        box.addView(kofi, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        a.note(box, a.getString(R.string.license_text))
+        a.builder().setTitle(R.string.app_name).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null).show()
+    }
+
+    private fun open(a: MainActivity, url: String) {
+        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) { }
+    }
+
+    // ---------------- export ----------------
+
+    private enum class What { MIX, STEMS, BACKUP }
+
+    private var exWhat = What.MIX
+    private var exFormat = Offline.MixFormat.WAV24
+    private var exRange = 0
+    private var exProcessed = false
+
+    private fun safeName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "Side B" }
+
+    fun export(a: MainActivity) {
+        val p = a.project ?: return
+        if (p.isEmpty) { a.toast(a.getString(R.string.msg_nothing_to_export)); return }
+        val box = a.vbox()
+        a.header(box, R.string.export_what)
+        val fmtBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val stemBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val rangeBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        fun vis() {
+            fmtBox.visibility = if (exWhat == What.MIX) View.VISIBLE else View.GONE
+            stemBox.visibility = if (exWhat == What.STEMS) View.VISIBLE else View.GONE
+            rangeBox.visibility = if (exWhat == What.BACKUP) View.GONE else View.VISIBLE
+        }
+        a.radios(box, listOf(a.getString(R.string.export_mix), a.getString(R.string.export_stems), a.getString(R.string.export_backup)),
+            exWhat.ordinal) { exWhat = What.values()[it]; vis() }
+        a.header(fmtBox, R.string.format)
+        val formats = Offline.MixFormat.values()
+        a.radios(fmtBox, listOf(a.getString(R.string.fmt_wav16), a.getString(R.string.fmt_wav24), a.getString(R.string.fmt_m4a)),
+            exFormat.ordinal) { exFormat = formats[it] }
+        box.addView(fmtBox)
+        a.header(stemBox, R.string.stems_kind)
+        a.radios(stemBox, listOf(a.getString(R.string.stems_dry), a.getString(R.string.stems_processed)), if (exProcessed) 1 else 0) {
+            exProcessed = it == 1
+        }
+        box.addView(stemBox)
+        a.header(rangeBox, R.string.range)
+        a.radios(rangeBox, listOf(a.getString(R.string.range_song), a.getString(R.string.range_locators)), exRange) { exRange = it }
+        box.addView(rangeBox)
+        vis()
+        a.builder().setTitle(R.string.export).setView(a.scrolled(box))
+            .setPositiveButton(R.string.save_to) { _, _ -> exportSave(a) }
+            .setNeutralButton(R.string.share) { _, _ -> exportShare(a) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun MainActivity.range(): Offline.Range {
+        val p = project!!
+        return if (exRange == 0) Offline.songRange(p) else Offline.locatorRange(p)
+    }
+
+    private fun exportSave(a: MainActivity) {
+        val p = a.project ?: return
+        val base = safeName(p.name)
+        when (exWhat) {
+            What.MIX -> start(a, Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(exFormat.mime).putExtra(Intent.EXTRA_TITLE, "$base.${exFormat.ext}"), MainActivity.REQ_SAVE_MIX)
+            What.STEMS -> start(a, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.REQ_SAVE_STEMS)
+            What.BACKUP -> exportBackupChooser(a)
+        }
+    }
+
+    private fun exportBackupChooser(a: MainActivity) {
+        val p = a.project ?: return
+        exWhat = What.BACKUP
+        start(a, Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "${safeName(p.name)}.sideb"), MainActivity.REQ_SAVE_BACKUP)
+    }
+
+    private fun copyToUri(a: MainActivity, f: File, uri: Uri) {
+        a.contentResolver.openOutputStream(uri, "wt")!!.use { out -> f.inputStream().use { it.copyTo(out, 1 shl 16) } }
+    }
+
+    fun doSaveMix(a: MainActivity, uri: Uri) {
+        val p = a.project ?: return
+        val r = a.range()
+        val fmt = exFormat
+        job(a, R.string.exporting, { prog ->
+            val tmp = File(ShareProvider.dir(a), "mix.${fmt.ext}")
+            Offline.exportMix(p, tmp, fmt, r, prog)
+            copyToUri(a, tmp, uri)
+            tmp.delete()
+        }) { a.toast(a.getString(R.string.msg_exported)) }
+    }
+
+    fun doSaveStems(a: MainActivity, tree: Uri) {
+        val p = a.project ?: return
+        val r = a.range()
+        val processed = exProcessed
+        job(a, R.string.exporting, { prog ->
+            val dir = File(ShareProvider.dir(a), "stems").apply { deleteRecursively(); mkdirs() }
+            val files = Offline.exportStems(p, dir, safeName(p.name), processed, r, prog)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            for (f in files) {
+                val doc = DocumentsContract.createDocument(a.contentResolver, parent, "audio/wav", f.name)
+                    ?: throw java.io.IOException("Couldn't create ${f.name}")
+                copyToUri(a, f, doc)
+            }
+            dir.deleteRecursively()
+        }) { a.toast(a.getString(R.string.msg_exported)) }
+    }
+
+    fun doSaveBackup(a: MainActivity, uri: Uri) {
+        val p = a.project ?: return
+        a.saveNow()
+        job(a, R.string.exporting, { prog ->
+            a.contentResolver.openOutputStream(uri, "wt")!!.use { Studio.store.exportBackup(p, it, prog) }
+        }) { a.toast(a.getString(R.string.msg_exported)) }
+    }
+
+    private fun exportShare(a: MainActivity) {
+        val p = a.project ?: return
+        val base = safeName(p.name)
+        val what = exWhat
+        val fmt = exFormat
+        val processed = exProcessed
+        val r = a.range()
+        val shareDir = ShareProvider.dir(a)
+        shareDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+        val out = ArrayList<File>()
+        job(a, R.string.exporting, { prog ->
+            when (what) {
+                What.MIX -> {
+                    val f = File(shareDir, "$base.${fmt.ext}")
+                    Offline.exportMix(p, f, fmt, r, prog); out.add(f)
+                }
+                What.STEMS -> out.addAll(Offline.exportStems(p, shareDir, base, processed, r, prog))
+                What.BACKUP -> {
+                    val f = File(shareDir, "$base.sideb")
+                    f.outputStream().use { Studio.store.exportBackup(p, it, prog) }
+                    out.add(f)
+                }
+            }
+        }) {
+            if (out.isEmpty()) return@job
+            val uris = ArrayList(out.map { ShareProvider.uriFor(it) })
+            val i = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).setType(ShareProvider.mimeFor(out[0].name)).putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).setType("audio/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            val clip = ClipData.newRawUri(out[0].name, uris[0])
+            for (k in 1 until uris.size) clip.addItem(ClipData.Item(uris[k]))
+            i.clipData = clip
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            a.startActivity(Intent.createChooser(i, a.getString(R.string.share)))
+        }
+    }
+}

@@ -1,0 +1,213 @@
+/*
+ * Side B – a four-track portastudio for Android
+ * Copyright (C) 2026 Jon Solberg
+ * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
+ */
+package se.jonsolberg.sideb.project
+
+import org.json.JSONArray
+import org.json.JSONObject
+import se.jonsolberg.sideb.audio.AudioEngine
+import se.jonsolberg.sideb.audio.TrackBuffer
+import java.io.File
+
+class TrackState(val index: Int) {
+    @Volatile var name = "Track ${index + 1}"
+    @Volatile var volumeDb = 0f
+    @Volatile var pan = 0f
+    @Volatile var eqLow = 0f
+    @Volatile var eqMid = 0f
+    @Volatile var eqMidFreq = 1000f
+    @Volatile var eqHigh = 0f
+    @Volatile var lowCut = false
+    @Volatile var reverbSend = 0f
+    @Volatile var delaySend = 0f
+    @Volatile var mute = false
+    @Volatile var solo = false
+    @Volatile var armed = false
+    @Volatile var monitor = false
+    /** Input channel (0-based), or [INPUT_SUM] for channels 1+2 summed. */
+    @Volatile var input = 0
+    lateinit var buffer: TrackBuffer
+
+    fun toJson(length: Int) = JSONObject().apply {
+        put("name", name); put("volumeDb", volumeDb.toDouble()); put("pan", pan.toDouble())
+        put("eqLow", eqLow.toDouble()); put("eqMid", eqMid.toDouble()); put("eqMidFreq", eqMidFreq.toDouble())
+        put("eqHigh", eqHigh.toDouble()); put("lowCut", lowCut)
+        put("reverbSend", reverbSend.toDouble()); put("delaySend", delaySend.toDouble())
+        put("mute", mute); put("solo", solo); put("monitor", monitor); put("input", input)
+        put("length", length)
+    }
+
+    fun fromJson(o: JSONObject) {
+        name = o.optString("name", name)
+        volumeDb = o.optDouble("volumeDb", 0.0).toFloat()
+        pan = o.optDouble("pan", 0.0).toFloat()
+        eqLow = o.optDouble("eqLow", 0.0).toFloat()
+        eqMid = o.optDouble("eqMid", 0.0).toFloat()
+        eqMidFreq = o.optDouble("eqMidFreq", 1000.0).toFloat()
+        eqHigh = o.optDouble("eqHigh", 0.0).toFloat()
+        lowCut = o.optBoolean("lowCut", false)
+        reverbSend = o.optDouble("reverbSend", 0.0).toFloat()
+        delaySend = o.optDouble("delaySend", 0.0).toFloat()
+        mute = o.optBoolean("mute", false)
+        solo = o.optBoolean("solo", false)
+        monitor = o.optBoolean("monitor", false)
+        input = o.optInt("input", 0)
+    }
+
+    companion object {
+        const val INPUT_SUM = 100
+        const val TRACKS = 4
+    }
+}
+
+class FxState {
+    @Volatile var reverbSize = 0.6f
+    @Volatile var reverbTone = 0.5f
+    @Volatile var reverbReturn = 0.8f
+    @Volatile var delayMs = 350f
+    @Volatile var delaySync = 3        // index in DelaySync, 0 = free (ms)
+    @Volatile var delayFeedback = 0.35f
+    @Volatile var delayTone = 0.5f
+    @Volatile var delayPingPong = true
+    @Volatile var delayReturn = 0.7f
+
+    fun toJson() = JSONObject().apply {
+        put("reverbSize", reverbSize.toDouble()); put("reverbTone", reverbTone.toDouble())
+        put("reverbReturn", reverbReturn.toDouble()); put("delayMs", delayMs.toDouble())
+        put("delaySync", delaySync); put("delayFeedback", delayFeedback.toDouble())
+        put("delayTone", delayTone.toDouble()); put("delayPingPong", delayPingPong)
+        put("delayReturn", delayReturn.toDouble())
+    }
+
+    fun fromJson(o: JSONObject) {
+        reverbSize = o.optDouble("reverbSize", 0.6).toFloat()
+        reverbTone = o.optDouble("reverbTone", 0.5).toFloat()
+        reverbReturn = o.optDouble("reverbReturn", 0.8).toFloat()
+        delayMs = o.optDouble("delayMs", 350.0).toFloat()
+        delaySync = o.optInt("delaySync", 3)
+        delayFeedback = o.optDouble("delayFeedback", 0.35).toFloat()
+        delayTone = o.optDouble("delayTone", 0.5).toFloat()
+        delayPingPong = o.optBoolean("delayPingPong", true)
+        delayReturn = o.optDouble("delayReturn", 0.7).toFloat()
+    }
+}
+
+class Project private constructor(val dir: File) {
+    val id: String get() = dir.name
+    @Volatile var name = "Untitled"
+    var created = System.currentTimeMillis()
+    var modified = System.currentTimeMillis()
+    @Volatile var bpm = 120f
+    @Volatile var beatsPerBar = 4
+    @Volatile var masterDb = 0f
+    @Volatile var locIn = 0L
+    @Volatile var locOut = AudioEngine.SR * 8L
+    @Volatile var loop = false
+    @Volatile var punch = false
+    /** 0 = off, 1 = while recording, 2 = always */
+    @Volatile var clickMode = 1
+    @Volatile var clickLevel = 0.5f
+    @Volatile var countInBars = 1
+    val tracks = Array(TrackState.TRACKS) { TrackState(it) }
+    val fx = FxState()
+
+    val lengthFrames: Int get() = tracks.maxOf { it.buffer.length }
+    val beatFrames: Double get() = AudioEngine.SR * 60.0 / bpm
+    val barFrames: Double get() = beatFrames * beatsPerBar
+    val isEmpty: Boolean get() = tracks.all { it.buffer.isEmpty() }
+
+    fun trackFile(i: Int) = File(dir, "track${i + 1}.f32")
+    val undoDir: File get() = File(dir, "undo")
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("format", 1)
+        put("name", name); put("created", created); put("modified", modified)
+        put("sampleRate", AudioEngine.SR)
+        put("bpm", bpm.toDouble()); put("beatsPerBar", beatsPerBar)
+        put("masterDb", masterDb.toDouble())
+        put("locIn", locIn); put("locOut", locOut); put("loop", loop); put("punch", punch)
+        put("clickMode", clickMode); put("clickLevel", clickLevel.toDouble()); put("countInBars", countInBars)
+        put("fx", fx.toJson())
+        put("tracks", JSONArray().apply { tracks.forEach { put(it.toJson(it.buffer.length)) } })
+    }
+
+    private fun applyJson(o: JSONObject): IntArray {
+        name = o.optString("name", name)
+        created = o.optLong("created", created)
+        modified = o.optLong("modified", modified)
+        bpm = o.optDouble("bpm", 120.0).toFloat().coerceIn(30f, 300f)
+        beatsPerBar = o.optInt("beatsPerBar", 4).coerceIn(1, 12)
+        masterDb = o.optDouble("masterDb", 0.0).toFloat()
+        locIn = o.optLong("locIn", 0)
+        locOut = o.optLong("locOut", AudioEngine.SR * 8L)
+        loop = o.optBoolean("loop", false)
+        punch = o.optBoolean("punch", false)
+        clickMode = o.optInt("clickMode", 1)
+        clickLevel = o.optDouble("clickLevel", 0.5).toFloat()
+        countInBars = o.optInt("countInBars", 1)
+        o.optJSONObject("fx")?.let { fx.fromJson(it) }
+        val lengths = IntArray(TrackState.TRACKS)
+        o.optJSONArray("tracks")?.let { arr ->
+            for (i in 0 until minOf(arr.length(), TrackState.TRACKS)) {
+                val t = arr.getJSONObject(i)
+                tracks[i].fromJson(t)
+                lengths[i] = t.optInt("length", 0)
+            }
+        }
+        return lengths
+    }
+
+    fun save() {
+        modified = System.currentTimeMillis()
+        tracks.forEach { it.buffer.flush() }
+        val tmp = File(dir, "project.json.tmp")
+        tmp.writeText(toJson().toString(2))
+        tmp.renameTo(File(dir, "project.json"))
+    }
+
+    fun close() {
+        tracks.forEach { it.buffer.close() }
+        undoDir.deleteRecursively()
+    }
+
+    companion object {
+        fun create(dir: File, name: String): Project {
+            dir.mkdirs()
+            val p = Project(dir)
+            p.name = name
+            for (i in 0 until TrackState.TRACKS) {
+                p.trackFile(i).delete()
+                p.tracks[i].buffer = TrackBuffer(p.trackFile(i), 0)
+            }
+            p.save()
+            return p
+        }
+
+        fun load(dir: File): Project {
+            val p = Project(dir)
+            val f = File(dir, "project.json")
+            val lengths = if (f.exists()) p.applyJson(JSONObject(f.readText())) else IntArray(TrackState.TRACKS)
+            for (i in 0 until TrackState.TRACKS) p.tracks[i].buffer = TrackBuffer(p.trackFile(i), lengths[i])
+            p.undoDir.deleteRecursively()
+            return p
+        }
+
+        /** Reads just the summary of a project, without mapping its audio. */
+        fun readInfo(dir: File): ProjectInfo? {
+            val f = File(dir, "project.json")
+            if (!f.exists()) return null
+            return try {
+                val o = JSONObject(f.readText())
+                var len = 0
+                o.optJSONArray("tracks")?.let { a -> for (i in 0 until a.length()) len = maxOf(len, a.getJSONObject(i).optInt("length", 0)) }
+                ProjectInfo(dir.name, o.optString("name", "Untitled"), o.optLong("modified", f.lastModified()), len)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+}
+
+data class ProjectInfo(val id: String, val name: String, val modified: Long, val lengthFrames: Int)

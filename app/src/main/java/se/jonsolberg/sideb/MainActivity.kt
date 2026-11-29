@@ -1,0 +1,590 @@
+/*
+ * Side B – a four-track portastudio for Android
+ * Copyright (C) 2026 Jon Solberg
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+ * even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+package se.jonsolberg.sideb
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Choreographer
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import se.jonsolberg.sideb.audio.AudioEngine
+import se.jonsolberg.sideb.project.Project
+import se.jonsolberg.sideb.project.TrackState
+import se.jonsolberg.sideb.ui.ChannelStrip
+import se.jonsolberg.sideb.ui.MasterStrip
+import se.jonsolberg.sideb.ui.Pal
+import se.jonsolberg.sideb.ui.PillButton
+import se.jonsolberg.sideb.ui.StripCallbacks
+import se.jonsolberg.sideb.ui.TimelineView
+import se.jonsolberg.sideb.ui.TransportKey
+import se.jonsolberg.sideb.ui.dpi
+import se.jonsolberg.sideb.ui.panelBackground
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.floor
+
+class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineView.Callbacks {
+    companion object {
+        const val REQ_MIC = 1
+        const val REQ_SAVE_MIX = 10
+        const val REQ_SAVE_STEMS = 11
+        const val REQ_SAVE_BACKUP = 12
+        const val REQ_IMPORT_AUDIO = 13
+        const val REQ_IMPORT_BACKUP = 14
+        const val PREFS = "sideb"
+    }
+
+    val engine get() = Studio.engine
+    val project: Project? get() = Studio.project
+    val handler = Handler(Looper.getMainLooper())
+    val io = Executors.newSingleThreadExecutor()
+    lateinit var prefs: SharedPreferences
+
+    // Views
+    lateinit var timeline: TimelineView
+    private lateinit var projectName: TextView
+    private lateinit var timeText: TextView
+    private lateinit var barText: TextView
+    private lateinit var stateText: TextView
+    private lateinit var tempoBtn: PillButton
+    private lateinit var inputBtn: PillButton
+    private lateinit var undoBtn: ImageButton
+    private lateinit var redoBtn: ImageButton
+    private lateinit var loopBtn: PillButton
+    private lateinit var punchBtn: PillButton
+    private lateinit var clickBtn: PillButton
+    private lateinit var mixTab: PillButton
+    private lateinit var eqTab: PillButton
+    private val strips = ArrayList<ChannelStrip>()
+    private lateinit var master: MasterStrip
+    private lateinit var keyPlay: TransportKey
+    private lateinit var keyRec: TransportKey
+    private lateinit var keyStop: TransportKey
+
+    private var resumed = false
+    private var lastInputLabel = ""
+    private var lastUndo: Any? = null
+    private var lastRedo: Any? = null
+
+    // ======================= Lifecycle =======================
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Studio.init(this)
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        engine.inputPref = prefs.getString("inputPref", AudioEngine.INPUT_AUTO) ?: AudioEngine.INPUT_AUTO
+        engine.latencyAuto = prefs.getBoolean("latencyAuto", true)
+        engine.manualLatencyMs = prefs.getFloat("latencyMs", 0f)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = Pal.BG
+            window.navigationBarColor = Pal.BG
+        }
+        setContentView(buildUi())
+
+        val p = Studio.project ?: run {
+            val last = prefs.getString("lastProject", null)
+            val loaded = try { if (last != null && Studio.store.exists(last)) Studio.store.open(last) else null } catch (_: Exception) { null }
+            loaded ?: Studio.store.create(newProjectName())
+        }
+        openProject(p, force = true)
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        engine.listener = this
+        engine.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        Choreographer.getInstance().postFrameCallback(frame)
+        refreshAll()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        resumed = false
+        saveNow()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        engine.shutdown()
+        if (engine.listener === this) engine.listener = null
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) engine.inputSettingsChanged()
+            else toast(getString(R.string.msg_no_mic_permission))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) return
+        val uri = data.data!!
+        when (requestCode) {
+            REQ_SAVE_MIX -> Dialogs.doSaveMix(this, uri)
+            REQ_SAVE_STEMS -> Dialogs.doSaveStems(this, uri)
+            REQ_SAVE_BACKUP -> Dialogs.doSaveBackup(this, uri)
+            REQ_IMPORT_AUDIO -> Dialogs.doImportAudio(this, uri)
+            REQ_IMPORT_BACKUP -> Dialogs.doImportBackup(this, uri)
+        }
+    }
+
+    // ======================= Projects =======================
+
+    fun newProjectName(): String =
+        getString(R.string.new_project_name, SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date()))
+
+    /** Switches the UI and the engine to [p]. [after] runs once the engine has let go of the old project. */
+    fun openProject(p: Project, force: Boolean = false, after: (() -> Unit)? = null) {
+        val old = Studio.project
+        if (old === p && !force) return
+        if (old != null && old !== p) old.save()
+        Studio.project = p
+        p.tracks.forEach { it.armed = false }
+        engine.setProject(p) { prev ->
+            if (prev != null && prev !== p) prev.close()
+            after?.invoke()
+        }
+        prefs.edit().putString("lastProject", p.id).apply()
+        bindProject()
+        io.execute { p.tracks.forEach { it.buffer.preload() } }
+    }
+
+    fun bindProject() {
+        val p = project ?: return
+        projectName.text = p.name
+        strips.forEachIndexed { i, s -> s.bind(p.tracks[i]) }
+        master.bind(p)
+        timeline.project = p
+        timeline.post { timeline.zoomToFit() }
+        refreshAll()
+    }
+
+    private val saveRunnable = Runnable { saveNow() }
+
+    /** Debounced autosave of the project settings (the audio is already on disk). */
+    fun saveSoon() {
+        handler.removeCallbacks(saveRunnable)
+        handler.postDelayed(saveRunnable, 1500)
+    }
+
+    fun saveNow() {
+        handler.removeCallbacks(saveRunnable)
+        val p = project ?: return
+        io.execute { try { p.save() } catch (_: Exception) { } }
+    }
+
+    // ======================= UI =======================
+
+    private fun buildUi(): View {
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Pal.BG)
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+
+        // --- Top bar ---
+        val top = LinearLayout(this)
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.setPadding(dpi(12f), dpi(4f), dpi(4f), dpi(4f))
+        val logo = TextView(this).apply {
+            text = getString(R.string.logo)
+            setTextColor(Pal.ACCENT); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 16f
+            letterSpacing = 0.12f
+        }
+        top.addView(logo)
+        projectName = TextView(this).apply {
+            setTextColor(Pal.TEXT); textSize = 15f; isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dpi(12f), dpi(8f), dpi(8f), dpi(8f))
+            setOnClickListener { Dialogs.projects(this@MainActivity) }
+        }
+        top.addView(projectName, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        undoBtn = iconButton(R.drawable.ic_undo, R.string.undo) { Dialogs.undo(this) }
+        redoBtn = iconButton(R.drawable.ic_redo, R.string.redo) { Dialogs.redo(this) }
+        top.addView(undoBtn); top.addView(redoBtn)
+        top.addView(iconButton(R.drawable.ic_export, R.string.export) { Dialogs.export(this) })
+        val more = iconButton(R.drawable.ic_more, R.string.more) {}
+        more.setOnClickListener { showMenu(it) }
+        top.addView(more)
+        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)))
+
+        // --- Scrolling desk ---
+        val scroll = ScrollView(this)
+        scroll.isFillViewport = true
+        val content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        content.setPadding(dpi(6f), 0, dpi(6f), dpi(6f))
+        scroll.addView(content)
+
+        // Counter row
+        val counter = LinearLayout(this)
+        counter.gravity = Gravity.CENTER_VERTICAL
+        val lcd = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panelBackground(this@MainActivity, Pal.LCD, 6f)
+            setPadding(dpi(10f), dpi(4f), dpi(10f), dpi(4f))
+        }
+        timeText = TextView(this).apply { setTextColor(Pal.LCD_TEXT); typeface = Typeface.MONOSPACE; textSize = 24f; text = "00:00.000" }
+        val sub = LinearLayout(this)
+        barText = TextView(this).apply { setTextColor(Pal.withAlpha(Pal.LCD_TEXT, 0.75f)); typeface = Typeface.MONOSPACE; textSize = 12f }
+        stateText = TextView(this).apply { setTextColor(Pal.REC); typeface = Typeface.MONOSPACE; textSize = 12f; gravity = Gravity.END }
+        sub.addView(barText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sub.addView(stateText)
+        lcd.addView(timeText); lcd.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        counter.addView(lcd)
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        tempoBtn = PillButton(this, "120 BPM", Pal.ACCENT, 11f).apply { setOnClickListener { Dialogs.tempo(this@MainActivity) } }
+        inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.settings(this@MainActivity) } }
+        side.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        side.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
+        counter.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        counter.addView(side)
+        content.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dpi(6f)
+        })
+
+        // Tape
+        timeline = TimelineView(this)
+        timeline.callbacks = this
+        timeline.background = panelBackground(this, Pal.PANEL, 6f)
+        timeline.clipToOutline = true
+        content.addView(timeline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(230f)))
+
+        // Locators
+        val locRow = LinearLayout(this)
+        locRow.setPadding(0, dpi(4f), 0, dpi(4f))
+        val setIn = PillButton(this, getString(R.string.b_in), Pal.ACCENT, 11f)
+        setIn.setOnClickListener { project?.let { p -> p.locIn = minOf(engine.position, p.locOut - AudioEngine.SR / 10).coerceAtLeast(0); onLocatorsChanged() } }
+        setIn.setOnLongClickListener { project?.let { engine.locate(it.locIn) }; true }
+        val setOut = PillButton(this, getString(R.string.b_out), Pal.ACCENT, 11f)
+        setOut.setOnClickListener { project?.let { p -> p.locOut = maxOf(engine.position, p.locIn + AudioEngine.SR / 10); onLocatorsChanged() } }
+        setOut.setOnLongClickListener { project?.let { engine.locate(it.locOut) }; true }
+        loopBtn = PillButton(this, getString(R.string.b_loop), Pal.ACCENT, 11f)
+        loopBtn.setOnClickListener { project?.let { it.loop = !it.loop; refreshAll(); saveSoon() } }
+        punchBtn = PillButton(this, getString(R.string.b_punch), Pal.REC, 11f)
+        punchBtn.setOnClickListener { project?.let { it.punch = !it.punch; refreshAll(); saveSoon() } }
+        clickBtn = PillButton(this, getString(R.string.b_click), Pal.YELLOW, 11f)
+        clickBtn.setOnClickListener { project?.let { it.clickMode = (it.clickMode + 1) % 3; refreshAll(); saveSoon() } }
+        for (b in listOf(setIn, setOut, loopBtn, punchBtn, clickBtn)) {
+            locRow.addView(b, LinearLayout.LayoutParams(0, dpi(34f), 1f))
+        }
+        content.addView(locRow)
+
+        // Mixer page tabs
+        val tabs = LinearLayout(this)
+        tabs.gravity = Gravity.CENTER_VERTICAL
+        mixTab = PillButton(this, getString(R.string.tab_mix), Pal.TEXT, 11f).apply { setOnClickListener { setEqPage(false) } }
+        eqTab = PillButton(this, getString(R.string.tab_eq), Pal.TEXT, 11f).apply { setOnClickListener { setEqPage(true) } }
+        tabs.addView(mixTab, LinearLayout.LayoutParams(dpi(72f), dpi(32f)))
+        tabs.addView(eqTab, LinearLayout.LayoutParams(dpi(72f), dpi(32f)))
+        val hint = TextView(this).apply {
+            text = getString(R.string.mixer_hint); setTextColor(Pal.DIM); textSize = 10f; gravity = Gravity.END
+        }
+        tabs.addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(tabs)
+
+        // Desk
+        val desk = LinearLayout(this)
+        desk.setPadding(0, dpi(4f), 0, 0)
+        for (i in 0 until TrackState.TRACKS) {
+            val s = ChannelStrip(this, i, this)
+            strips.add(s)
+            desk.addView(s, LinearLayout.LayoutParams(dpi(76f), ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dpi(4f) })
+        }
+        master = MasterStrip(this, { Dialogs.effects(this) }) { saveSoon() }
+        desk.addView(master, LinearLayout.LayoutParams(dpi(76f), ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        // Narrow phones scroll the desk sideways instead of squeezing it.
+        val hs = HorizontalScrollView(this)
+        hs.isFillViewport = true
+        hs.isHorizontalScrollBarEnabled = false
+        hs.addView(desk, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(hs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        setEqPage(false)
+
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // --- Transport ---
+        val transport = LinearLayout(this)
+        transport.setBackgroundColor(0xFF0F0D0A.toInt())
+        transport.setPadding(dpi(4f), dpi(4f), dpi(4f), dpi(4f))
+        fun key(kind: TransportKey.Kind, desc: Int, action: () -> Unit): TransportKey {
+            val k = TransportKey(this, kind)
+            k.contentDescription = getString(desc)
+            k.setOnClickListener { it.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); action() }
+            transport.addView(k, LinearLayout.LayoutParams(0, dpi(60f), 1f))
+            return k
+        }
+        key(TransportKey.Kind.HOME, R.string.to_start) { engine.locate(0) }
+        key(TransportKey.Kind.REW, R.string.rewind) { engine.nudge(-jumpFrames()) }
+        key(TransportKey.Kind.FFWD, R.string.forward) { engine.nudge(jumpFrames()) }
+        keyStop = key(TransportKey.Kind.STOP, R.string.stop) { engine.stop() }
+        keyPlay = key(TransportKey.Kind.PLAY, R.string.play) { engine.togglePlay() }
+        keyRec = key(TransportKey.Kind.REC, R.string.record) { engine.record() }
+        root.addView(transport, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return root
+    }
+
+    /** Rewind/forward jump: one bar. */
+    private fun jumpFrames(): Long = project?.barFrames?.toLong() ?: (AudioEngine.SR * 2L)
+
+    private fun iconButton(icon: Int, desc: Int, onClick: () -> Unit): ImageButton {
+        val b = ImageButton(this)
+        b.setImageResource(icon)
+        b.contentDescription = getString(desc)
+        b.setBackgroundResource(android.R.drawable.list_selector_background)
+        b.setOnClickListener { onClick() }
+        b.setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(10f))
+        b.layoutParams = LinearLayout.LayoutParams(dpi(44f), dpi(44f))
+        return b
+    }
+
+    private fun setEqPage(eq: Boolean) {
+        strips.forEach { it.setPage(eq) }
+        mixTab.checked = !eq
+        eqTab.checked = eq
+    }
+
+    private fun showMenu(anchor: View) {
+        val m = PopupMenu(this, anchor)
+        val items = listOf(
+            R.string.menu_projects, R.string.menu_new_project, R.string.menu_effects, R.string.menu_bounce,
+            R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit, R.string.menu_about
+        )
+        items.forEachIndexed { i, r -> m.menu.add(0, r, i, r) }
+        m.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.string.menu_projects -> Dialogs.projects(this)
+                R.string.menu_new_project -> Dialogs.newProject(this)
+                R.string.menu_effects -> Dialogs.effects(this)
+                R.string.menu_bounce -> Dialogs.bounce(this, null)
+                R.string.menu_tempo -> Dialogs.tempo(this)
+                R.string.menu_settings -> Dialogs.settings(this)
+                R.string.menu_zoom_fit -> timeline.zoomToFit()
+                R.string.menu_about -> Dialogs.about(this)
+            }
+            true
+        }
+        m.show()
+    }
+
+    fun refreshAll() {
+        val p = project ?: return
+        projectName.text = p.name
+        loopBtn.checked = p.loop
+        punchBtn.checked = p.punch
+        clickBtn.checked = p.clickMode > 0
+        clickBtn.text = when (p.clickMode) {
+            0 -> getString(R.string.b_click)
+            1 -> getString(R.string.b_click_rec)
+            else -> getString(R.string.b_click_on)
+        }
+        clickBtn.requestLayout()
+        tempoBtn.text = getString(R.string.tempo_label, formatBpm(p.bpm), p.beatsPerBar)
+        tempoBtn.requestLayout()
+        strips.forEach { it.refreshButtons() }
+        refreshInputs()
+        refreshUndo()
+        keyPlay.lit = engine.playing
+        keyRec.lit = engine.recording
+        timeline.invalidate()
+    }
+
+    fun formatBpm(b: Float) = if (abs(b - Math.round(b)) < 0.05f) Math.round(b).toString() else String.format("%.1f", b)
+
+    fun inputChannelLabel(input: Int): String = when (input) {
+        TrackState.INPUT_SUM -> getString(R.string.input_sum_short)
+        else -> getString(R.string.input_short, input + 1)
+    }
+
+    private fun refreshInputs() {
+        val p = project ?: return
+        val label = when {
+            engine.inputChannels > 0 -> if (engine.inputIsUsb)
+                getString(R.string.input_usb_label, engine.inputChannels) else getString(R.string.input_mic_label)
+            engine.inputFailed -> getString(R.string.input_none)
+            else -> if (engine.inputPref == AudioEngine.INPUT_MIC) getString(R.string.input_mic_label) else getString(R.string.input_label_idle)
+        }
+        if (label != lastInputLabel) { inputBtn.text = label; inputBtn.requestLayout(); inputBtn.invalidate(); lastInputLabel = label }
+        strips.forEachIndexed { i, s -> s.setInputLabel(inputChannelLabel(p.tracks[i].input)) }
+    }
+
+    private fun refreshUndo() {
+        val u = engine.undoEdit; val r = engine.redoEdit
+        if (u !== lastUndo || r !== lastRedo) {
+            lastUndo = u; lastRedo = r
+        }
+        undoBtn.isEnabled = u != null && !engine.busy
+        undoBtn.alpha = if (undoBtn.isEnabled) 1f else 0.35f
+        redoBtn.isEnabled = r != null && !engine.busy
+        redoBtn.alpha = if (redoBtn.isEnabled) 1f else 0.35f
+    }
+
+    fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    // ======================= Frame loop =======================
+
+    private var frameCount = 0
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!resumed) return
+            updateFrame()
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun updateFrame() {
+        val p = project ?: return
+        val e = engine
+        val pos = e.position
+        frameCount++
+
+        timeline.playhead = pos
+        timeline.recording = e.recording
+        if (e.playing) timeline.follow()
+        timeline.invalidate()
+
+        // Counter
+        val neg = pos < 0
+        val ap = abs(pos)
+        val ms = ap * 1000 / AudioEngine.SR
+        timeText.text = String.format(Locale.US, "%s%02d:%02d.%03d", if (neg) "-" else " ", ms / 60000, (ms / 1000) % 60, ms % 1000)
+        val beatIdx = floor(pos / p.beatFrames).toLong()
+        val bar = Math.floorDiv(beatIdx, p.beatsPerBar.toLong()) + 1
+        val beat = Math.floorMod(beatIdx, p.beatsPerBar.toLong()) + 1
+        barText.text = getString(R.string.bar_beat, bar, beat)
+        val countIn = e.recording && pos < e.recStart
+        val punchWait = e.recording && p.punch && (pos < p.locIn || pos >= p.locOut)
+        stateText.text = when {
+            e.busy -> getString(R.string.state_busy)
+            countIn -> getString(R.string.state_count_in)
+            e.recording && punchWait -> getString(R.string.state_punch_wait)
+            e.recording -> getString(R.string.state_rec)
+            e.playing -> getString(R.string.state_play)
+            else -> ""
+        }
+        stateText.setTextColor(if (e.recording) Pal.REC else Pal.LCD_TEXT)
+
+        // Transport lights
+        keyPlay.lit = e.playing
+        keyRec.lit = e.recording
+        keyRec.blink = countIn || punchWait
+        keyRec.invalidate()
+        keyPlay.invalidate()
+
+        // Meters
+        for (i in 0 until TrackState.TRACKS) {
+            val s = strips[i]
+            s.meter.update(0, e.trackPeak[i]); e.trackPeak[i] = 0f
+            s.meter.invalidate()
+            s.setRecBlink(p.tracks[i].armed && !e.recording)
+        }
+        master.meter.update(0, e.masterPeak[0]); master.meter.update(1, e.masterPeak[1])
+        e.masterPeak[0] = 0f; e.masterPeak[1] = 0f
+        master.meter.invalidate()
+
+        if (frameCount % 15 == 0) {
+            refreshInputs()
+            refreshUndo()
+            loopBtn.checked = p.loop
+            punchBtn.checked = p.punch
+        }
+    }
+
+    // ======================= Engine callbacks =======================
+
+    override fun onTransport() {
+        keyPlay.lit = engine.playing
+        keyRec.lit = engine.recording
+        strips.forEach { it.refreshButtons() }
+        refreshUndo()
+    }
+
+    override fun onDevices() { refreshInputs() }
+
+    override fun onMessage(text: String) {
+        toast(text)
+        strips.forEach { it.refreshButtons() }
+    }
+
+    override fun onTakeFinished() {
+        saveNow()
+        refreshUndo()
+        timeline.invalidate()
+    }
+
+    override fun onCalibration(ms: Float?) { Dialogs.calibrationDone(this, ms) }
+
+    // ======================= Strip / timeline callbacks =======================
+
+    override fun onTrackChanged() {
+        saveSoon()
+        timeline.invalidate()
+    }
+
+    override fun onTrackMenu(track: Int) = Dialogs.trackMenu(this, track)
+
+    override fun onInputPick(track: Int) = Dialogs.inputPick(this, track)
+
+    override fun onLocate(frame: Long) { engine.locate(frame) }
+
+    override fun onLocatorsChanged() {
+        timeline.invalidate()
+        saveSoon()
+    }
+
+    override fun onLaneLongPress(track: Int) = Dialogs.trackMenu(this, track)
+}

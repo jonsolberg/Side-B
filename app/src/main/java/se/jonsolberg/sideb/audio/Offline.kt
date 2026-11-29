@@ -1,0 +1,217 @@
+/*
+ * Side B – a four-track portastudio for Android
+ * Copyright (C) 2026 Jon Solberg
+ * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
+ */
+package se.jonsolberg.sideb.audio
+
+import android.content.Context
+import android.net.Uri
+import se.jonsolberg.sideb.io.AacWriter
+import se.jonsolberg.sideb.io.AudioDecoder
+import se.jonsolberg.sideb.io.LinearResampler
+import se.jonsolberg.sideb.io.WavReader
+import se.jonsolberg.sideb.io.WavWriter
+import se.jonsolberg.sideb.project.Project
+import java.io.File
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.min
+
+/** Offline work: mixdown, stems, bounce, import and track clearing. Run these inside AudioEngine.runJob. */
+object Offline {
+    private const val CHUNK = 4096
+
+    class Range(val start: Long, val end: Long)
+
+    fun songRange(p: Project): Range = Range(0, p.lengthFrames.toLong())
+    fun locatorRange(p: Project): Range = Range(minOf(p.locIn, p.locOut), maxOf(p.locIn, p.locOut))
+
+    /**
+     * Renders [range] through a fresh mixer. With [tail], keeps rendering after the end until the
+     * reverb and delay have died out (max 10 s).
+     */
+    fun render(
+        p: Project, range: Range, mask: Int, fx: Boolean, master: Boolean, useMuteSolo: Boolean, tail: Boolean,
+        progress: (Float) -> Unit, sink: (FloatArray, FloatArray, Int) -> Unit
+    ) {
+        val m = Mixer(AudioEngine.SR)
+        val l = FloatArray(CHUNK); val r = FloatArray(CHUNK)
+        var pos = range.start
+        val total = (range.end - range.start).coerceAtLeast(1)
+        while (pos < range.end) {
+            val n = min(CHUNK.toLong(), range.end - pos).toInt()
+            m.render(p, pos, n, l, r, mask = mask, tape = true, fx = fx, master = master, useMuteSolo = useMuteSolo)
+            sink(l, r, n)
+            pos += n
+            progress(((pos - range.start).toFloat() / total).coerceIn(0f, 1f))
+        }
+        if (tail && fx) {
+            var quiet = 0
+            var extra = 0
+            val maxTail = AudioEngine.SR * 10
+            while (extra < maxTail && quiet < AudioEngine.SR / 2) {
+                // Past the end: the tape is silent but the effects ring on.
+                m.render(p, Long.MAX_VALUE / 2, CHUNK, l, r, mask = mask, tape = false, fx = true, master = master, useMuteSolo = useMuteSolo)
+                var pk = 0f
+                for (i in 0 until CHUNK) { pk = maxOf(pk, abs(l[i]), abs(r[i])) }
+                if (pk < 0.0002f) quiet += CHUNK else quiet = 0
+                sink(l, r, CHUNK)
+                extra += CHUNK
+            }
+        }
+    }
+
+    enum class MixFormat(val ext: String, val mime: String) {
+        WAV16("wav", "audio/wav"), WAV24("wav", "audio/wav"), M4A("m4a", "audio/mp4")
+    }
+
+    fun exportMix(p: Project, file: File, format: MixFormat, range: Range, progress: (Float) -> Unit) {
+        if (range.end <= range.start) throw IOException("Nothing to export")
+        val tmp = FloatArray(CHUNK * 2)
+        when (format) {
+            MixFormat.M4A -> AacWriter(file, AudioEngine.SR, 2).use { w ->
+                render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = progress) { l, r, n ->
+                    for (i in 0 until n) { tmp[2 * i] = l[i]; tmp[2 * i + 1] = r[i] }
+                    w.write(tmp, n)
+                }
+            }
+            else -> WavWriter(file, 2, if (format == MixFormat.WAV16) 16 else 24, AudioEngine.SR).use { w ->
+                render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = progress) { l, r, n ->
+                    w.write(l, r, n, tmp)
+                }
+            }
+        }
+    }
+
+    /**
+     * Writes one WAV per track that has audio. Dry stems are the recorded audio as is (mono);
+     * processed stems go through the channel strip and effects (stereo).
+     */
+    fun exportStems(p: Project, dir: File, baseName: String, processed: Boolean, range: Range, progress: (Float) -> Unit): List<File> {
+        dir.mkdirs()
+        val files = ArrayList<File>()
+        val tracks = p.tracks.filter { !it.buffer.isEmpty() }
+        if (tracks.isEmpty() || range.end <= range.start) throw IOException("Nothing to export")
+        tracks.forEachIndexed { k, t ->
+            val safe = t.name.replace(Regex("[^A-Za-z0-9åäöÅÄÖ _-]"), "").trim().ifEmpty { "Track" }
+            val f = File(dir, "$baseName - ${t.index + 1} $safe.wav")
+            val sub: (Float) -> Unit = { v -> progress((k + v) / tracks.size) }
+            if (processed) {
+                val tmp = FloatArray(CHUNK * 2)
+                WavWriter(f, 2, 24, AudioEngine.SR).use { w ->
+                    render(p, range, 1 shl t.index, fx = true, master = false, useMuteSolo = false, tail = true, progress = sub) { l, r, n ->
+                        w.write(l, r, n, tmp)
+                    }
+                }
+            } else {
+                val buf = FloatArray(CHUNK)
+                WavWriter(f, 1, 24, AudioEngine.SR).use { w ->
+                    var pos = range.start
+                    while (pos < range.end) {
+                        val n = min(CHUNK.toLong(), range.end - pos).toInt()
+                        t.buffer.read(pos, buf, 0, n)
+                        w.write(buf, n)
+                        pos += n
+                        sub(((pos - range.start).toFloat() / (range.end - range.start)))
+                    }
+                }
+            }
+            files.add(f)
+        }
+        return files
+    }
+
+    /** Classic ping-pong: mixes [sourceMask] (with EQ, faders, pans and optionally effects) onto [target]. */
+    fun bounce(
+        engine: AudioEngine, p: Project, sourceMask: Int, target: Int, range: Range, withFx: Boolean,
+        clearSources: Boolean, progress: (Float) -> Unit
+    ): Edit {
+        if (range.end <= range.start) throw IOException("Nothing to bounce")
+        val e = Edit("bounce")
+        val j = engine.newJournal(p, target)
+        e.journals[target] = j
+        val tb = p.tracks[target].buffer
+        val gain = 0.70710678f // undo the centre pan law, so a centred track bounces at unity
+        var pos = range.start.coerceAtLeast(0)
+        render(p, Range(pos, range.end), sourceMask, fx = withFx, master = false, useMuteSolo = false, tail = false, progress = progress) { l, r, n ->
+            for (i in 0 until n) {
+                val d = pos + i
+                if (d >= TrackBuffer.MAX_FRAMES) break
+                val di = d.toInt()
+                j.saveOne(tb, di)
+                tb.write(di, (l[i] + r[i]) * gain)
+            }
+            pos += n
+        }
+        tb.rebuildPeaks(range.start.toInt(), range.end.toInt())
+        if (clearSources) {
+            for (t in p.tracks) {
+                if ((sourceMask and (1 shl t.index)) == 0 || t.index == target) continue
+                val cj = engine.newJournal(p, t.index)
+                cj.saveRange(t.buffer, 0, t.buffer.length)
+                t.buffer.clear()
+                e.journals[t.index] = cj
+            }
+        }
+        return e
+    }
+
+    fun clearTrack(engine: AudioEngine, p: Project, track: Int): Edit {
+        val e = Edit("clear")
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        j.saveRange(b, 0, b.length)
+        b.clear()
+        e.journals[track] = j
+        return e
+    }
+
+    /** Imports an audio file onto a track at [at], replacing what is there. Stereo is summed to mono. */
+    fun importAudio(ctx: Context, engine: AudioEngine, p: Project, uri: Uri, track: Int, at: Long, progress: (Float) -> Unit): Edit {
+        val e = Edit("import")
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        e.journals[track] = j
+        var w = at.coerceAtLeast(0).toInt()
+        val start = w
+        var resampler: LinearResampler? = null
+        var resRate = 0
+        val write: (Float) -> Unit = { v ->
+            if (b.canWrite(w)) { j.saveOne(b, w); b.write(w, v); w++ }
+        }
+        val feed: (FloatArray, Int, Int, Int) -> Unit = { buf, frames, ch, sr ->
+            if (resampler == null || resRate != sr) {
+                resampler = if (sr == AudioEngine.SR) null else LinearResampler(sr, AudioEngine.SR, write)
+                resRate = sr
+            }
+            val rs = resampler
+            for (f in 0 until frames) {
+                var s = 0f
+                for (c in 0 until ch) s += buf[f * ch + c]
+                s /= ch
+                if (rs != null) rs.push(s) else write(s)
+            }
+        }
+        val name = (uri.lastPathSegment ?: "").lowercase()
+        val type = ctx.contentResolver.getType(uri) ?: ""
+        var handled = false
+        if (name.endsWith(".wav") || type.contains("wav")) {
+            ctx.contentResolver.openInputStream(uri)!!.buffered(1 shl 16).use { input ->
+                val rd = try { WavReader(input) } catch (_: IOException) { null }
+                if (rd != null) {
+                    val buf = FloatArray(CHUNK * rd.channels)
+                    while (true) {
+                        val n = rd.read(buf, CHUNK)
+                        if (n <= 0) break
+                        feed(buf, n, rd.channels, rd.sampleRate)
+                    }
+                    handled = true
+                }
+            }
+        }
+        if (!handled) AudioDecoder.decode(ctx, uri, progress, feed)
+        b.rebuildPeaks(start, w)
+        return e
+    }
+}

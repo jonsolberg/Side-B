@@ -1,0 +1,323 @@
+/*
+ * Side B – a four-track portastudio for Android
+ * Copyright (C) 2026 Jon Solberg
+ * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
+ */
+package se.jonsolberg.sideb.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.os.SystemClock
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import se.jonsolberg.sideb.audio.AudioEngine
+import se.jonsolberg.sideb.audio.TrackBuffer
+import se.jonsolberg.sideb.project.Project
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+/**
+ * The "tape": a ruler with locators and four lanes of waveforms with a playhead.
+ * Tap to locate, drag to scroll, pinch to zoom, drag the IN/OUT flags on the ruler,
+ * long-press a lane for the track menu.
+ */
+class TimelineView(ctx: Context) : View(ctx) {
+    interface Callbacks {
+        fun onLocate(frame: Long)
+        fun onLocatorsChanged()
+        fun onLaneLongPress(track: Int)
+    }
+
+    var project: Project? = null
+    var callbacks: Callbacks? = null
+    var playhead = 0L
+    var recording = false
+    var following = true
+
+    /** Frames per pixel. */
+    private var fpp = 400.0
+    private var left = 0.0 // frame at x = 0
+    private var lastUserScroll = 0L
+    private var dragLoc = 0 // 0 none, 1 in, 2 out
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(10f); color = Pal.DIM }
+    private val path = Path()
+    private val rulerH get() = dp(24f)
+    private val labelW get() = dp(18f)
+
+    private val scale = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            val fx = left + (d.focusX - labelW) * fpp
+            fpp = (fpp / d.scaleFactor).coerceIn(20.0, AudioEngine.SR * 2.0)
+            left = max(0.0, fx - (d.focusX - labelW) * fpp)
+            lastUserScroll = SystemClock.uptimeMillis()
+            invalidate()
+            return true
+        }
+    })
+
+    private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+
+        override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+            if (dragLoc != 0) return true
+            left = max(0.0, left + dx * fpp)
+            lastUserScroll = SystemClock.uptimeMillis()
+            invalidate()
+            return true
+        }
+
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (dragLoc != 0) return true
+            callbacks?.onLocate(frameAt(e.x))
+            return true
+        }
+
+        override fun onLongPress(e: MotionEvent) {
+            if (e.y < rulerH || dragLoc != 0) return
+            val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
+            performLongClick()
+            callbacks?.onLaneLongPress(lane)
+        }
+    })
+
+    private fun laneH() = (height - rulerH) / 4f
+    private fun frameAt(x: Float): Long = max(0.0, left + (x - labelW) * fpp).roundToLong()
+    private fun xOf(frame: Long): Float = (labelW + (frame - left) / fpp).toFloat()
+
+    fun zoomToFit() {
+        val p = project ?: return
+        val len = max(p.lengthFrames.toLong(), AudioEngine.SR * 20L)
+        fpp = (len * 1.1 / max(1f, width - labelW)).coerceIn(20.0, AudioEngine.SR * 2.0)
+        left = 0.0
+        invalidate()
+    }
+
+    fun zoom(factor: Double) {
+        val center = playhead.toDouble()
+        val cx = (center - left) / fpp
+        fpp = (fpp * factor).coerceIn(20.0, AudioEngine.SR * 2.0)
+        left = max(0.0, center - cx * fpp)
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (oldw == 0) zoomToFit()
+    }
+
+    /** Keeps the playhead in view while playing. */
+    fun follow() {
+        if (!following || SystemClock.uptimeMillis() - lastUserScroll < 2500) return
+        val w = width - labelW
+        if (w <= 0) return
+        val x = (playhead - left) / fpp
+        if (x > w * 0.85 || x < 0) {
+            left = max(0.0, playhead - w * 0.15 * fpp)
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            dragLoc = 0
+            val pr = project
+            if (pr != null && e.y < rulerH + dp(6f)) {
+                val xi = xOf(pr.locIn); val xo = xOf(pr.locOut)
+                val di = abs(e.x - xi); val dO = abs(e.x - xo)
+                val grab = dp(22f)
+                if (di < grab || dO < grab) dragLoc = if (di <= dO) 1 else 2
+            }
+        }
+        if (dragLoc != 0 && e.actionMasked == MotionEvent.ACTION_MOVE) {
+            val pr = project
+            if (pr != null) {
+                val f = snap(frameAt(e.x))
+                if (dragLoc == 1) pr.locIn = min(f, pr.locOut - AudioEngine.SR / 10) .coerceAtLeast(0)
+                else pr.locOut = max(f, pr.locIn + AudioEngine.SR / 10)
+                invalidate()
+            }
+        }
+        scale.onTouchEvent(e)
+        if (!scale.isInProgress) gestures.onTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (dragLoc != 0) callbacks?.onLocatorsChanged()
+            dragLoc = 0
+            parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return true
+    }
+
+    /** Snaps to the nearest beat when zoomed in enough for beats to be a few pixels apart. */
+    private fun snap(f: Long): Long {
+        val pr = project ?: return f
+        val beat = pr.beatFrames
+        if (beat / fpp < dp(12f)) return f
+        return ((f / beat).roundToLong() * beat).roundToLong()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val pr = project ?: return
+        val w = width.toFloat()
+        val lh = laneH()
+        val rh = rulerH
+
+        // Lanes
+        for (i in 0 until 4) {
+            val tr = pr.tracks[i]
+            val y0 = rh + i * lh
+            p.style = Paint.Style.FILL
+            p.color = if (i % 2 == 0) Pal.PANEL else 0xFF1D1A15.toInt()
+            c.drawRect(0f, y0, w, y0 + lh, p)
+            if (tr.armed) {
+                p.color = Pal.withAlpha(Pal.REC, 0.10f)
+                c.drawRect(0f, y0, w, y0 + lh, p)
+            }
+        }
+
+        // Locator region
+        val xi = xOf(pr.locIn); val xo = xOf(pr.locOut)
+        val regionColor = when {
+            pr.punch -> Pal.REC
+            pr.loop -> Pal.ACCENT
+            else -> Pal.DIM
+        }
+        p.color = Pal.withAlpha(regionColor, if (pr.loop || pr.punch) 0.13f else 0.06f)
+        c.drawRect(max(labelW, xi), rh, min(w, xo), height.toFloat(), p)
+
+        // Bar grid
+        val bar = pr.barFrames
+        val pxPerBar = bar / fpp
+        var step = 1
+        while (pxPerBar * step < dp(48f)) step *= 2
+        val firstBar = max(0, floor(left / bar).toInt())
+        val lastBar = ceil((left + (w - labelW) * fpp) / bar).toInt()
+        p.strokeWidth = dp(1f)
+        var b = firstBar - firstBar % step
+        while (b <= lastBar) {
+            val x = xOf((b * bar).roundToLong())
+            if (x >= labelW) {
+                p.color = Pal.LINE
+                c.drawLine(x, rh, x, height.toFloat(), p)
+            }
+            b += step
+        }
+        // Beat ticks when zoomed in
+        if (pxPerBar / pr.beatsPerBar > dp(10f)) {
+            val beat = pr.beatFrames
+            var k = floor(left / beat).toLong()
+            p.color = Pal.withAlpha(Pal.LINE, 0.6f)
+            while (true) {
+                val x = xOf((k * beat).roundToLong())
+                if (x > w) break
+                if (x >= labelW) c.drawLine(x, rh - dp(5f), x, rh, p)
+                k++
+            }
+        }
+
+        // Waveforms
+        for (i in 0 until 4) {
+            val tr = pr.tracks[i]
+            val buf = tr.buffer
+            val y0 = rh + i * lh
+            val mid = y0 + lh / 2
+            val col = Pal.TRACK[i]
+            p.color = if (tr.mute) Pal.withAlpha(col, 0.35f) else col
+            p.strokeWidth = max(1f, dp(1f))
+            val peaks = buf.peaks
+            val len = buf.length
+            if (len > 0) {
+                var x = labelW
+                while (x < w) {
+                    val f0 = left + (x - labelW) * fpp
+                    val f1 = f0 + fpp
+                    if (f0 >= len) break
+                    val b0 = (f0 / TrackBuffer.PEAK_BLOCK).toInt()
+                    val b1 = min(peaks.size - 1, max(b0, (f1 / TrackBuffer.PEAK_BLOCK).toInt()))
+                    var m = 0f
+                    for (k in b0..b1) if (k >= 0 && peaks[k] > m) m = peaks[k]
+                    if (m > 0.002f) {
+                        val a = min(1f, m) * (lh / 2 - dp(3f))
+                        c.drawLine(x, mid - a, x, mid + a, p)
+                    }
+                    x += 1f
+                }
+            }
+            // Lane label
+            p.color = 0xFF14120E.toInt()
+            c.drawRect(0f, y0, labelW, y0 + lh, p)
+            t.color = col
+            t.textSize = dp(11f)
+            c.drawText((i + 1).toString(), dp(5f), mid + dp(4f), t)
+            if (tr.armed) {
+                p.color = Pal.REC
+                c.drawCircle(labelW / 2, y0 + dp(8f), dp(3f), p)
+            }
+            p.color = Pal.LINE
+            c.drawLine(0f, y0, w, y0, p)
+        }
+
+        // Ruler
+        p.color = 0xFF100E0B.toInt()
+        c.drawRect(0f, 0f, w, rh, p)
+        t.color = Pal.DIM
+        b = firstBar - firstBar % step
+        while (b <= lastBar) {
+            val x = xOf((b * bar).roundToLong())
+            if (x >= labelW) {
+                p.color = Pal.LINE
+                c.drawLine(x, rh * 0.45f, x, rh, p)
+                t.textSize = dp(10f)
+                c.drawText((b + 1).toString(), x + dp(3f), rh * 0.62f, t)
+            }
+            b += step
+        }
+        // Locator flags
+        drawFlag(c, xi, regionColor, true)
+        drawFlag(c, xo, regionColor, false)
+        p.color = Pal.withAlpha(regionColor, 0.8f)
+        if (xo > xi) c.drawRect(max(labelW, xi), rh - dp(3f), min(w, xo), rh, p)
+
+        // Playhead
+        val px = xOf(playhead)
+        if (px >= labelW && px <= w) {
+            p.color = if (recording) Pal.REC else Pal.TEXT
+            p.strokeWidth = dp(1.5f)
+            c.drawLine(px, 0f, px, height.toFloat(), p)
+            path.reset()
+            path.moveTo(px - dp(5f), 0f); path.lineTo(px + dp(5f), 0f); path.lineTo(px, dp(7f)); path.close()
+            p.style = Paint.Style.FILL
+            c.drawPath(path, p)
+        }
+    }
+
+    private fun drawFlag(c: Canvas, x: Float, color: Int, isIn: Boolean) {
+        if (x < labelW - dp(10f) || x > width + dp(10f)) return
+        path.reset()
+        val top = dp(2f)
+        val h = dp(12f)
+        if (isIn) {
+            path.moveTo(x, top); path.lineTo(x + dp(9f), top + h / 2); path.lineTo(x, top + h); path.close()
+        } else {
+            path.moveTo(x, top); path.lineTo(x - dp(9f), top + h / 2); path.lineTo(x, top + h); path.close()
+        }
+        p.style = Paint.Style.FILL
+        p.color = color
+        c.drawPath(path, p)
+        p.strokeWidth = dp(1f)
+        c.drawLine(x, top, x, rulerH, p)
+    }
+
+    @Suppress("unused")
+    private fun seconds(frames: Long) = frames.toDouble() / AudioEngine.SR
+}

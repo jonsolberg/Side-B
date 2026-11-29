@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="new_project_name">Idé %1$s</string>
+
+    <string name="undo">Ångra</string>
+    <string name="redo">Gör om</string>
+    <string name="export">Exportera</string>
+    <string name="more">Mer</string>
+    <string name="menu_projects">Projekt…</string>
+    <string name="menu_new_project">Nytt projekt…</string>
+    <string name="menu_effects">Reverb &amp; delay…</string>
+    <string name="menu_bounce">Mixa ner spår…</string>
+    <string name="menu_tempo">Tempo &amp; taktart…</string>
+    <string name="menu_settings">Inställningar…</string>
+    <string name="menu_zoom_fit">Visa hela låten</string>
+    <string name="menu_about">Om Side B</string>
+
+    <string name="to_start">Till början</string>
+    <string name="rewind">Bakåt en takt</string>
+    <string name="forward">Framåt en takt</string>
+    <string name="stop">Stopp</string>
+    <string name="play">Spela</string>
+    <string name="record">Spela in</string>
+    <string name="bar_beat">TAKT %1$d.%2$d</string>
+    <string name="state_busy">ARBETAR</string>
+    <string name="state_count_in">INRÄKNING</string>
+    <string name="state_punch_wait">REC REDO</string>
+    <string name="state_rec">● REC</string>
+    <string name="state_play">▶ SPELAR</string>
+    <string name="b_click">KLICK</string>
+    <string name="b_click_rec">KLICK·REC</string>
+    <string name="b_click_on">KLICK·PÅ</string>
+    <string name="mixer_hint">Dubbeltryck på en kontroll för att nollställa</string>
+
+    <string name="k_freq">MID-FREKV</string>
+    <string name="k_low">BAS</string>
+    <string name="k_high">DISKANT</string>
+    <string name="k_size">STORLEK</string>
+    <string name="k_tone">TON</string>
+    <string name="k_time">TID</string>
+    <string name="k_feedback">ÅTERKOPPL.</string>
+    <string name="k_rev_return">REV TILLB.</string>
+    <string name="k_dly_return">DLY TILLB.</string>
+    <string name="k_return">NIVÅ</string>
+    <string name="b_lowcut">LÅGKLIPP</string>
+    <string name="delay_free">FRI TID</string>
+
+    <string name="input_sum">Ingång 1+2 (mono)</string>
+    <string name="input_n">Ingång %1$d</string>
+    <string name="input_phone_mic">Telefonens mikrofon</string>
+    <string name="input_none">INGEN INGÅNG</string>
+    <string name="input_label_idle">INGÅNG</string>
+    <string name="input">Ingång</string>
+    <string name="input_auto">Automatiskt – USB-ljud när det är anslutet, annars telefonen</string>
+    <string name="input_mic">Telefonens mikrofon</string>
+    <string name="input_usb">USB-ljudkort / pedalbord</string>
+    <string name="input_now">Nu: %1$s, %2$d kanal(er)</string>
+    <string name="input_now_idle">Ingången öppnas när ett spår är inspelningsredo (R).</string>
+    <string name="input_note">Anslut pedalbordet eller ljudkortet med en USB-C OTG-adapter. Välj vilken ingångskanal varje spår spelar in med IN-knappen på kanalen. MON låter dig höra ingången i telefonen – använd hörlurar med mikrofonen för att undvika rundgång.</string>
+
+    <string name="latency">Latenskompensation</string>
+    <string name="latency_auto">Automatisk (uppskattad av Android)</string>
+    <string name="latency_value">Inspelningar flyttas bakåt %1$.1f ms</string>
+    <string name="latency_measure">Mät latens</string>
+    <string name="latency_measure_msg">Side B spelar åtta klick och lyssnar efter dem.\n\nMikrofon: höj volymen och håll telefonen fritt.\nUSB: koppla ljudkortets utgång till dess ingång (eller ställ en mikrofon framför högtalaren).</string>
+    <string name="latency_failed">Klicken hördes inte tydligt. Höj volymen, se till att ingången hör utgången och försök igen.</string>
+    <string name="latency_result">Uppmätt latens tur och retur: %1$.1f ms. Nya inspelningar hamnar i takt med det du hör.</string>
+    <string name="latency_note">När du pålägger har det du hör redan varit på väg några millisekunder. Side B flyttar nya tagningar bakåt så mycket så att de hamnar rätt mot de andra spåren.</string>
+
+    <string name="count_in">Inräkning före inspelning</string>
+    <string name="off">Av</string>
+    <string name="one_bar">1 takt</string>
+    <string name="two_bars">2 takter</string>
+    <string name="metronome">Metronom</string>
+    <string name="click_when_rec">Vid inspelning</string>
+    <string name="click_always">Alltid vid uppspelning</string>
+    <string name="click_volume">Klickvolym</string>
+
+    <string name="beats_per_bar">slag / takt</string>
+    <string name="tap_tempo">KNACKA TEMPO</string>
+    <string name="tempo_note">Tempot styr taktrutnätet, metronomen, inräkningen och synkade delaytider. Det ändrar inte inspelat ljud.</string>
+
+    <string name="fx_note">Varje spår skickar till reverb och delay med sina REVERB- och DELAY-rattar (MIX-sidan). Returerna sitter på masterkanalen.</string>
+
+    <string name="new_project">Nytt projekt</string>
+    <string name="import_backup">Importera…</string>
+    <string name="close">Stäng</string>
+    <string name="rename">Byt namn</string>
+    <string name="duplicate">Duplicera</string>
+    <string name="delete">Radera</string>
+    <string name="copy_of">%1$s (kopia)</string>
+    <string name="delete_project_title">Radera projektet?</string>
+    <string name="delete_project_msg">”%1$s” och alla dess inspelningar raderas. Det går inte att ångra.</string>
+
+    <string name="track_input">Ingångskanal…</string>
+    <string name="track_input_title">Ingång för spår %1$d</string>
+    <string name="import_audio">Importera ljudfil vid spelhuvudet…</string>
+    <string name="bounce_here">Mixa ner andra spår till det här…</string>
+    <string name="clear_track">Töm spåret</string>
+    <string name="clear_track_msg">Radera allt ljud på ”%1$s”? Du kan ångra det.</string>
+    <string name="clear">Töm</string>
+
+    <string name="bounce">Mixa ner</string>
+    <string name="bouncing">Mixar ner…</string>
+    <string name="bounce_sources">Mixa de här spåren</string>
+    <string name="bounce_target">…till det här spåret</string>
+    <string name="bounce_with_fx">Ta med reverb och delay</string>
+    <string name="bounce_clear_sources">Töm källspåren efteråt</string>
+    <string name="bounce_note">Ping-pong som på band: källspåren mixas med sin EQ, sina fadrar och panoreringar och spelas in på målspåret, och ersätter det som finns där. Du kan ångra det.</string>
+    <string name="range">Område</string>
+    <string name="range_song">Hela låten</string>
+    <string name="range_locators">Mellan IN och OUT</string>
+
+    <string name="export_what">Vad</string>
+    <string name="export_mix">Mixen (stereo)</string>
+    <string name="export_stems">Separata spår (en WAV per spår)</string>
+    <string name="export_backup">Projektbackup (.sideb)</string>
+    <string name="format">Format</string>
+    <string name="fmt_m4a">M4A (AAC 256 kbit/s) – liten, lätt att dela</string>
+    <string name="stems_kind">Spår</string>
+    <string name="stems_dry">Som inspelat (mono, utan EQ och effekter)</string>
+    <string name="stems_processed">Med EQ, fader, panorering och effekter (stereo)</string>
+    <string name="save_to">Spara till…</string>
+    <string name="share">Dela…</string>
+    <string name="exporting">Exporterar…</string>
+    <string name="importing">Importerar…</string>
+
+    <string name="msg_no_mic_permission">Side B behöver tillåtelse att spela in ljud. Du kan tillåta det i appens inställningar.</string>
+    <string name="msg_arm_track">Alla spår har ljud – gör ett spår inspelningsredo med R först.</string>
+    <string name="msg_auto_armed">Spelar in på %1$s</string>
+    <string name="msg_failed">Något gick fel: %1$s</string>
+    <string name="msg_no_file_app">Ingen app för att välja filer hittades.</string>
+    <string name="msg_nothing_to_export">Inget inspelat än.</string>
+    <string name="msg_pick_sources">Välj minst ett spår att mixa ner.</string>
+    <string name="msg_exported">Exporterat</string>
+
+    <string name="about_text">Version %1$s\n\nEn fyrkanals portastudio och skissblock för musiker på språng. Spela in idéer från pedalbordet via USB-C eller med telefonens mikrofon, pålägg, punch-in, mixa med EQ, reverb och delay, mixa ner och exportera.</string>
+    <string name="github">KÄLLKOD PÅ GITHUB</string>
+    <string name="support_me">STÖTTA MIG</string>
+    <string name="license_text">Copyright © 2026 Jon Solberg. Side B är fri programvara under GNU General Public License, version 3 eller senare, och levereras utan garanti.</string>
+</resources>

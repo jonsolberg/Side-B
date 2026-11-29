@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Side B</string>
+    <string name="logo">SIDE B</string>
+    <string name="master">MASTER</string>
+    <string name="new_project_name">Idea %1$s</string>
+
+    <!-- Top bar and menu -->
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="export">Export</string>
+    <string name="more">More</string>
+    <string name="menu_projects">Projects…</string>
+    <string name="menu_new_project">New project…</string>
+    <string name="menu_effects">Reverb &amp; delay…</string>
+    <string name="menu_bounce">Bounce tracks…</string>
+    <string name="menu_tempo">Tempo &amp; metre…</string>
+    <string name="menu_settings">Settings…</string>
+    <string name="menu_zoom_fit">Zoom to fit</string>
+    <string name="menu_about">About Side B</string>
+
+    <!-- Transport and counter -->
+    <string name="to_start">Return to start</string>
+    <string name="rewind">Back one bar</string>
+    <string name="forward">Forward one bar</string>
+    <string name="stop">Stop</string>
+    <string name="play">Play</string>
+    <string name="record">Record</string>
+    <string name="bar_beat">BAR %1$d.%2$d</string>
+    <string name="state_busy">WORKING</string>
+    <string name="state_count_in">COUNT-IN</string>
+    <string name="state_punch_wait">REC READY</string>
+    <string name="state_rec">● REC</string>
+    <string name="state_play">▶ PLAY</string>
+    <string name="tempo_label">%1$s BPM · %2$d/4</string>
+    <string name="b_in">IN</string>
+    <string name="b_out">OUT</string>
+    <string name="b_loop">LOOP</string>
+    <string name="b_punch">PUNCH</string>
+    <string name="b_click">CLICK</string>
+    <string name="b_click_rec">CLICK·REC</string>
+    <string name="b_click_on">CLICK·ON</string>
+    <string name="tab_mix">MIX</string>
+    <string name="tab_eq">EQ</string>
+    <string name="mixer_hint">Double-tap a control to reset it</string>
+
+    <!-- Channel strips -->
+    <string name="k_pan">PAN</string>
+    <string name="k_reverb">REVERB</string>
+    <string name="k_delay">DELAY</string>
+    <string name="k_high">HIGH</string>
+    <string name="k_mid">MID</string>
+    <string name="k_freq">MID FREQ</string>
+    <string name="k_low">LOW</string>
+    <string name="k_rev_return">REV RET</string>
+    <string name="k_dly_return">DLY RET</string>
+    <string name="k_feedback">FEEDBACK</string>
+    <string name="k_size">SIZE</string>
+    <string name="k_tone">TONE</string>
+    <string name="k_return">RETURN</string>
+    <string name="k_time">TIME</string>
+    <string name="b_lowcut">LOW CUT</string>
+    <string name="b_mon">MON</string>
+    <string name="b_fx">FX…</string>
+    <string name="b_clip_reset">CLIP</string>
+    <string name="delay_sync_label">SYNC %1$s</string>
+    <string name="delay_free">FREE TIME</string>
+    <string name="ping_pong">PING-PONG</string>
+
+    <!-- Inputs -->
+    <string name="input_short">IN %1$d</string>
+    <string name="input_sum_short">IN 1+2</string>
+    <string name="input_n">Input %1$d</string>
+    <string name="input_sum">Inputs 1+2 (mono sum)</string>
+    <string name="input_phone_mic">Phone microphone</string>
+    <string name="input_mic_label">MIC</string>
+    <string name="input_usb_label">USB · %1$d IN</string>
+    <string name="input_none">NO INPUT</string>
+    <string name="input_label_idle">INPUT</string>
+    <string name="input">Input</string>
+    <string name="input_auto">Automatic – USB audio when connected, otherwise the phone</string>
+    <string name="input_mic">Phone microphone</string>
+    <string name="input_usb">USB audio interface / pedalboard</string>
+    <string name="input_now">Now: %1$s, %2$d channel(s)</string>
+    <string name="input_now_idle">The input opens when a track is armed (R).</string>
+    <string name="input_note">Connect your pedalboard or interface with a USB-C OTG adapter. Pick which input channel each track records with the IN button on its strip. MON lets you hear the input through the phone – use headphones with the microphone to avoid feedback.</string>
+
+    <!-- Latency -->
+    <string name="latency">Latency compensation</string>
+    <string name="latency_auto">Automatic (estimated by Android)</string>
+    <string name="latency_value">Recordings are moved back %1$.1f ms</string>
+    <string name="latency_measure">Measure latency</string>
+    <string name="latency_measure_msg">Side B plays eight clicks and listens for them.\n\nMicrophone: turn the volume up and hold the phone in free air.\nUSB: connect the interface output to its input (or put a mic in front of the speaker).</string>
+    <string name="latency_failed">Couldn\'t hear the clicks clearly. Turn the volume up, make sure the input can hear the output, and try again.</string>
+    <string name="latency_result">Measured round-trip latency: %1$.1f ms. New recordings will line up with what you hear.</string>
+    <string name="latency_note">When you overdub, what you hear has already been on its way for a few milliseconds. Side B moves new takes back by this amount so they line up with the other tracks.</string>
+
+    <!-- Settings -->
+    <string name="count_in">Count-in before recording</string>
+    <string name="off">Off</string>
+    <string name="one_bar">1 bar</string>
+    <string name="two_bars">2 bars</string>
+    <string name="metronome">Metronome</string>
+    <string name="click_when_rec">While recording</string>
+    <string name="click_always">Always while playing</string>
+    <string name="click_volume">Click volume</string>
+
+    <!-- Tempo -->
+    <string name="bpm">BPM</string>
+    <string name="beats_per_bar">beats / bar</string>
+    <string name="tap_tempo">TAP TEMPO</string>
+    <string name="tempo_note">The tempo sets the bar grid, the metronome, the count-in and the synced delay times. It doesn\'t change recorded audio.</string>
+
+    <!-- Effects -->
+    <string name="reverb">Reverb</string>
+    <string name="delay">Delay</string>
+    <string name="fx_note">Each track sends to the reverb and the delay with its REVERB and DELAY knobs (MIX page). The returns are on the master strip.</string>
+
+    <!-- Projects -->
+    <string name="new_project">New project</string>
+    <string name="import_backup">Import…</string>
+    <string name="close">Close</string>
+    <string name="rename">Rename</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="delete">Delete</string>
+    <string name="copy_of">%1$s (copy)</string>
+    <string name="project_sub">%1$s · %2$d:%3$02d</string>
+    <string name="delete_project_title">Delete project?</string>
+    <string name="delete_project_msg">“%1$s” and all its recordings will be deleted. This can\'t be undone.</string>
+
+    <!-- Tracks -->
+    <string name="track_title">%1$d · %2$s</string>
+    <string name="track_input">Input channel…</string>
+    <string name="track_input_title">Input for track %1$d</string>
+    <string name="import_audio">Import audio file at the playhead…</string>
+    <string name="bounce_here">Bounce other tracks to this track…</string>
+    <string name="clear_track">Clear track</string>
+    <string name="clear_track_msg">Erase all audio on “%1$s”? You can undo this.</string>
+    <string name="clear">Clear</string>
+
+    <!-- Bounce -->
+    <string name="bounce">Bounce</string>
+    <string name="bouncing">Bouncing…</string>
+    <string name="bounce_sources">Mix these tracks</string>
+    <string name="bounce_target">…onto this track</string>
+    <string name="bounce_with_fx">Include reverb and delay</string>
+    <string name="bounce_clear_sources">Clear the source tracks afterwards</string>
+    <string name="bounce_note">Ping-pong like on tape: the sources are mixed with their EQ, faders and pans and recorded onto the target, replacing what\'s there. You can undo it.</string>
+    <string name="range">Range</string>
+    <string name="range_song">The whole song</string>
+    <string name="range_locators">Between IN and OUT</string>
+
+    <!-- Export -->
+    <string name="export_what">What</string>
+    <string name="export_mix">The mix (stereo)</string>
+    <string name="export_stems">Separate tracks (one WAV per track)</string>
+    <string name="export_backup">Project backup (.sideb)</string>
+    <string name="format">Format</string>
+    <string name="fmt_wav16">WAV 16-bit</string>
+    <string name="fmt_wav24">WAV 24-bit</string>
+    <string name="fmt_m4a">M4A (AAC 256 kbps) – small, easy to share</string>
+    <string name="stems_kind">Tracks</string>
+    <string name="stems_dry">As recorded (mono, no EQ or effects)</string>
+    <string name="stems_processed">With EQ, fader, pan and effects (stereo)</string>
+    <string name="save_to">Save to…</string>
+    <string name="share">Share…</string>
+    <string name="exporting">Exporting…</string>
+    <string name="importing">Importing…</string>
+
+    <!-- Messages -->
+    <string name="msg_no_mic_permission">Side B needs permission to record audio. You can allow it in the app settings.</string>
+    <string name="msg_arm_track">All tracks have audio – arm a track with its R button first.</string>
+    <string name="msg_auto_armed">Recording on %1$s</string>
+    <string name="msg_failed">Something went wrong: %1$s</string>
+    <string name="msg_no_file_app">No app for picking files was found.</string>
+    <string name="msg_nothing_to_export">Nothing recorded yet.</string>
+    <string name="msg_pick_sources">Pick at least one track to bounce.</string>
+    <string name="msg_exported">Exported</string>
+
+    <!-- About -->
+    <string name="about_text">Version %1$s\n\nA four-track portastudio and sonic sketch pad for musicians on the go. Record ideas from your pedalboard over USB-C or with the phone\'s microphone, overdub, punch in, mix with EQ, reverb and delay, bounce and export.</string>
+    <string name="github">SOURCE CODE ON GITHUB</string>
+    <string name="support_me">SUPPORT ME</string>
+    <string name="license_text">Copyright © 2026 Jon Solberg. Side B is free software under the GNU General Public License, version 3 or later, and comes with no warranty.</string>
+</resources>
