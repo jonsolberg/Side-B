@@ -194,13 +194,13 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         io.execute { p.tracks.forEach { it.buffer.preload() } }
     }
 
-    fun bindProject() {
+    fun bindProject(zoom: Boolean = true) {
         val p = project ?: return
         projectName.text = p.name
         strips.forEachIndexed { i, s -> s.bind(p.tracks[i]) }
         master.bind(p)
         timeline.project = p
-        timeline.post { timeline.zoomToFit() }
+        if (zoom) timeline.post { timeline.zoomToFit() }
         refreshAll()
     }
 

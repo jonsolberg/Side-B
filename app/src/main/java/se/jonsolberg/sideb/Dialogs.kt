@@ -399,8 +399,8 @@ object Dialogs {
         refreshSync()
         a.note(box, a.getString(R.string.fx_note))
         a.builder().setTitle(R.string.menu_effects).setView(a.scrolled(box))
-            .setPositiveButton(R.string.close) { _, _ -> a.bindProject() }
-            .setOnDismissListener { a.bindProject() }
+            .setPositiveButton(R.string.close, null)
+            .setOnDismissListener { a.bindProject(zoom = false) }
             .show()
     }
 
