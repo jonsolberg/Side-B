@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
@@ -75,6 +76,49 @@ object Pal {
 fun Context.dp(v: Float): Float = v * resources.displayMetrics.density
 fun Context.dpi(v: Float): Int = (v * resources.displayMetrics.density).roundToInt()
 fun View.dp(v: Float): Float = context.dp(v)
+
+/**
+ * Lets a control share vertical swipes with the scrolling page: a quick vertical swipe scrolls the
+ * page, while a sideways drag, a touch-and-hold, or (for faders) touching the cap grabs the control.
+ */
+class DragGate(private val view: View, private val onGrab: (x: Float, y: Float) -> Unit) {
+    var state = 0 // 0 idle, 1 undecided, 2 grabbed
+        private set
+    private val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+    private var sx = 0f; private var sy = 0f; private var lx = 0f; private var ly = 0f
+    private val hold = Runnable { if (state == 1) grab(lx, ly, true) }
+
+    fun down(x: Float, y: Float, immediate: Boolean) {
+        sx = x; sy = y; lx = x; ly = y
+        if (immediate) grab(x, y, false) else { state = 1; view.postDelayed(hold, 170) }
+    }
+
+    /** Returns true when the control should follow this move. */
+    fun move(x: Float, y: Float, horizontalGrabs: Boolean): Boolean {
+        lx = x; ly = y
+        if (state == 1) {
+            val dx = x - sx; val dy = y - sy
+            if (horizontalGrabs && abs(dx) > slop && abs(dx) > abs(dy)) { view.removeCallbacks(hold); grab(x, y, false) }
+        }
+        return state == 2
+    }
+
+    /** Returns true if the touch was a tap (released before it was grabbed or moved). */
+    fun up(): Boolean {
+        view.removeCallbacks(hold)
+        val tap = state == 1 && abs(lx - sx) < slop && abs(ly - sy) < slop
+        state = 0
+        view.parent?.requestDisallowInterceptTouchEvent(false)
+        return tap
+    }
+
+    private fun grab(x: Float, y: Float, byHold: Boolean) {
+        state = 2
+        view.parent?.requestDisallowInterceptTouchEvent(true)
+        if (byHold) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onGrab(x, y)
+    }
+}
 
 /** Rotary control. Drag up/down; double-tap resets. Values are normalized 0..1 internally. */
 @SuppressLint("ViewConstructor")
@@ -149,26 +193,18 @@ class KnobView(
         c.drawText(s, cx, height - dp(3f), text)
     }
 
+    private var downX = 0f
+    private val gate = DragGate(this) { x, y ->
+        dragging = true; downX = x; downY = y; downNorm = norm; invalidate()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                parent?.requestDisallowInterceptTouchEvent(true)
-                val now = SystemClock.uptimeMillis()
-                if (now - lastTap < 300) {
-                    setValue(defaultValue); onChange(value)
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    lastTap = 0
-                    return true
-                }
-                lastTap = now
-                dragging = true
-                downY = e.y
-                downNorm = norm
-                invalidate()
-            }
-            MotionEvent.ACTION_MOVE -> if (dragging) {
-                val n = (downNorm + (downY - e.y) / dp(160f)).coerceIn(0f, 1f)
+            MotionEvent.ACTION_DOWN -> gate.down(e.x, e.y, false)
+            MotionEvent.ACTION_MOVE -> if (gate.move(e.x, e.y, true)) {
+                // Up or right turns it up.
+                val n = (downNorm + ((downY - e.y) + (e.x - downX)) / dp(160f)).coerceIn(0f, 1f)
                 if (n != norm) {
                     norm = n
                     value = fromNorm(n)
@@ -177,8 +213,16 @@ class KnobView(
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val tap = gate.up() && e.actionMasked == MotionEvent.ACTION_UP
                 dragging = false
-                parent?.requestDisallowInterceptTouchEvent(false)
+                if (tap) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastTap < 350) {
+                        setValue(defaultValue); onChange(value)
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        lastTap = 0
+                    } else lastTap = now
+                }
                 invalidate()
             }
         }
@@ -244,34 +288,38 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
         c.drawText(formatDb(db), cx, dp(11f), t)
     }
 
+    private val gate = DragGate(this) { _, y ->
+        dragging = true; downY = y; downNorm = norm; invalidate()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                parent?.requestDisallowInterceptTouchEvent(true)
-                val now = SystemClock.uptimeMillis()
-                if (now - lastTap < 300) {
-                    setDb(0f); onChange(0f); lastTap = 0
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    return true
-                }
-                lastTap = now
-                downY = e.y; downNorm = norm; dragging = true; invalidate()
+                // Touching the cap grabs it straight away; elsewhere on the fader, touch and hold.
+                val capY = bottom - norm * (bottom - top)
+                gate.down(e.x, e.y, abs(e.y - capY) < dp(18f))
             }
-            MotionEvent.ACTION_MOVE -> if (dragging) {
+            MotionEvent.ACTION_MOVE -> if (gate.move(e.x, e.y, false)) {
                 val n = (downNorm + (downY - e.y) / (bottom - top)).coerceIn(0f, 1f)
                 if (n != norm) {
                     norm = n
                     val nd = normToDb(n)
-                    // Gentle detent at 0 dB
-                    db = if (abs(nd) < 0.4f) 0f else nd
+                    db = if (abs(nd) < 0.4f) 0f else nd // gentle detent at 0 dB
                     onChange(db)
                     invalidate()
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val tap = gate.up() && e.actionMasked == MotionEvent.ACTION_UP
                 dragging = false
-                parent?.requestDisallowInterceptTouchEvent(false)
+                if (tap) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastTap < 350) {
+                        setDb(0f); onChange(0f); lastTap = 0
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    } else lastTap = now
+                }
                 invalidate()
             }
         }

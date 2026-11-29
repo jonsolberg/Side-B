@@ -49,6 +49,9 @@ class TimelineView(ctx: Context) : View(ctx) {
     private var left = 0.0 // frame at x = 0
     private var lastUserScroll = 0L
     private var dragLoc = 0 // 0 none, 1 in, 2 out
+    private var downX = 0f
+    private var downY = 0f
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(10f); color = Pal.DIM }
@@ -136,7 +139,7 @@ class TimelineView(ctx: Context) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            parent?.requestDisallowInterceptTouchEvent(true)
+            downX = e.x; downY = e.y
             dragLoc = 0
             val pr = project
             if (pr != null && e.y < rulerH + dp(6f)) {
@@ -145,6 +148,13 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val grab = dp(22f)
                 if (di < grab || dO < grab) dragLoc = if (di <= dO) 1 else 2
             }
+            if (dragLoc != 0) parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        // Sideways drags and pinches belong to the tape; vertical swipes scroll the page.
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        if (e.actionMasked == MotionEvent.ACTION_MOVE) {
+            val dx = abs(e.x - downX); val dy = abs(e.y - downY)
+            if (dx > slop && dx > dy) parent?.requestDisallowInterceptTouchEvent(true)
         }
         if (dragLoc != 0 && e.actionMasked == MotionEvent.ACTION_MOVE) {
             val pr = project
