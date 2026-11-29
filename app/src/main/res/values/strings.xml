@@ -182,4 +182,9 @@
     <string name="github">SOURCE CODE ON GITHUB</string>
     <string name="support_me">SUPPORT ME</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B is free software under the GNU General Public License, version 3 or later, and comes with no warranty.</string>
+    <string name="title_projects">Projects</string>
+    <string name="title_effects">Reverb &amp; delay</string>
+    <string name="title_bounce">Bounce tracks</string>
+    <string name="title_tempo">Tempo &amp; metre</string>
+    <string name="title_settings">Settings</string>
 </resources>

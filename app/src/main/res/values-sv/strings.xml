@@ -138,4 +138,9 @@
     <string name="github">KÄLLKOD PÅ GITHUB</string>
     <string name="support_me">STÖTTA MIG</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B är fri programvara under GNU General Public License, version 3 eller senare, och levereras utan garanti.</string>
+    <string name="title_projects">Projekt</string>
+    <string name="title_effects">Reverb &amp; delay</string>
+    <string name="title_bounce">Mixa ner spår</string>
+    <string name="title_tempo">Tempo &amp; taktart</string>
+    <string name="title_settings">Inställningar</string>
 </resources>

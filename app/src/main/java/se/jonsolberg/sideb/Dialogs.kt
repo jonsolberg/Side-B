@@ -147,7 +147,7 @@ object Dialogs {
             }
         }
         lv.adapter = adapter
-        val dlg = a.builder().setTitle(R.string.menu_projects).setView(lv)
+        val dlg = a.builder().setTitle(R.string.title_projects).setView(lv)
             .setPositiveButton(R.string.new_project) { _, _ -> newProject(a) }
             .setNeutralButton(R.string.import_backup) { _, _ -> pickBackup(a) }
             .setNegativeButton(R.string.close, null)
@@ -306,7 +306,7 @@ object Dialogs {
         val fx = CheckBox(a).apply { text = a.getString(R.string.bounce_with_fx); box.addView(this) }
         val clear = CheckBox(a).apply { text = a.getString(R.string.bounce_clear_sources); box.addView(this) }
         a.note(box, a.getString(R.string.bounce_note))
-        a.builder().setTitle(R.string.menu_bounce).setView(a.scrolled(box))
+        a.builder().setTitle(R.string.title_bounce).setView(a.scrolled(box))
             .setPositiveButton(R.string.bounce) { _, _ ->
                 var mask = 0
                 checks.forEachIndexed { i, c -> if (c.isChecked) mask = mask or (1 shl i) }
@@ -346,7 +346,7 @@ object Dialogs {
         }
         box.addView(tap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(48f)))
         a.note(box, a.getString(R.string.tempo_note))
-        a.builder().setTitle(R.string.menu_tempo).setView(box)
+        a.builder().setTitle(R.string.title_tempo).setView(box)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 p.bpm = bpm.value.toFloat(); p.beatsPerBar = bpb.value
                 a.refreshAll(); a.saveSoon()
@@ -398,7 +398,7 @@ object Dialogs {
         box.addView(syncRow)
         refreshSync()
         a.note(box, a.getString(R.string.fx_note))
-        a.builder().setTitle(R.string.menu_effects).setView(a.scrolled(box))
+        a.builder().setTitle(R.string.title_effects).setView(a.scrolled(box))
             .setPositiveButton(R.string.close, null)
             .setOnDismissListener { a.bindProject(zoom = false) }
             .show()
@@ -478,7 +478,7 @@ object Dialogs {
         })
         a.note(box, a.getString(R.string.click_volume))
         box.addView(vol)
-        a.builder().setTitle(R.string.menu_settings).setView(a.scrolled(box))
+        a.builder().setTitle(R.string.title_settings).setView(a.scrolled(box))
             .setPositiveButton(R.string.close, null).show()
     }
 
