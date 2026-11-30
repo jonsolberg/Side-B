@@ -283,6 +283,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "mixer" -> scroll.scrollTo(0, bottom)
                 "eq" -> { setEqPage(true); scroll.scrollTo(0, bottom) }
                 "bank2" -> { setBank(1, false); scroll.scrollTo(0, bottom) }
+                "select" -> project?.let { p -> timeline.pasteLane = 4; timeline.setSelection(2, (p.barFrames * 9).toLong(), (p.barFrames * 11).toLong()) }
                 "fx" -> Dialogs.effects(this)
                 "export" -> Dialogs.export(this)
                 "projects" -> Dialogs.projects(this)
