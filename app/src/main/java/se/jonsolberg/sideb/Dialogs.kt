@@ -70,12 +70,8 @@ object Dialogs {
 
         override fun create(): AlertDialog {
             val d = super.create()
-            d.setOnShowListener {
-                d.listView?.let { styleList(a, it) }
-                // wide dialogs, so text wraps less and fewer of them need to scroll
-                val dm = a.resources.displayMetrics
-                d.window?.setLayout((dm.widthPixels * (if (dm.widthPixels > dm.heightPixels) 0.7f else 0.96f)).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
+            // (dialogs are made wide by the theme's windowMinWidth, so text wraps less)
+            d.setOnShowListener { d.listView?.let { styleList(a, it) } }
             return d
         }
     }

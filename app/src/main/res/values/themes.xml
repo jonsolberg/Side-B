@@ -13,6 +13,8 @@
     <style name="Theme.SideB.Dialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/accent_dark</item>
         <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:windowMinWidthMinor">96%</item>
+        <item name="android:windowMinWidthMajor">70%</item>
     </style>
 
     <style name="Theme.SideB.Light" parent="android:Theme.Material.Light.NoActionBar">
@@ -30,5 +32,7 @@
     <style name="Theme.SideB.Light.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/accent_light</item>
         <item name="android:windowBackground">@drawable/dialog_bg_light</item>
+        <item name="android:windowMinWidthMinor">96%</item>
+        <item name="android:windowMinWidthMajor">70%</item>
     </style>
 </resources>
