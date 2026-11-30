@@ -36,6 +36,8 @@ Everything runs on the phone – no accounts, no network, no ads.
 - **Automation** of fader, pan and mute (read / touch-write), drawn on the tape
 - **Cue mix** with a CUE level per track – on the phone, or on outputs 3–4 of a four-output USB interface
 - **Effects:** a Freeverb-style reverb and a tape-style stereo delay (free or synced, ping-pong)
+- **Editing on the tape:** hold and drag on a lane to select sound, drag it to move it (to another lane too),
+  copy, cut, paste and silence
 - **Editing** of the IN–OUT range: copy, cut, paste, silence, fade in/out; copy or swap whole tracks; 25-step undo
 - **Bounce (ping-pong)** tracks onto another, and **import** audio files (WAV, MP3, M4A, FLAC, OGG …)
 - **Foot switch and MIDI:** learnable MIDI or Bluetooth-keyboard pedal buttons for the transport, punch, undo and
