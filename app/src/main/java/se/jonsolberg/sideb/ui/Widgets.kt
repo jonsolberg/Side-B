@@ -648,16 +648,13 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
         r.set(inset, inset, width - inset, height - inset)
         val on = lit && (!blink || (SystemClock.uptimeMillis() / 300) % 2 == 0L)
         p.style = Paint.Style.FILL
-        keys.draw(c, r, dp(5f), Pal.PANEL2, isPressed)
-        c.translate(0f, keys.sink(isPressed) - dp(1f))
+        // the same keys as the desk buttons: lit means the whole cap lights up in its colour
         val litColor = when (kind) { Kind.REC -> Pal.REC; Kind.PLAY -> Pal.PLAY; else -> Pal.ACCENT }
-        if (on) {
-            p.color = litColor
-            c.drawRect(r.left + dp(10f), r.bottom - dp(5f), r.right - dp(10f), r.bottom - dp(3f), p)
-        }
-        p.color = when (kind) {
-            Kind.REC -> if (on) Pal.REC else Pal.REC_DIM
-            Kind.PLAY -> if (on) Pal.PLAY else Pal.TEXT
+        keys.draw(c, r, dp(3.5f), if (on) litColor else Pal.PANEL2, isPressed, on)
+        c.translate(0f, keys.sink(isPressed) - dp(1f))
+        p.color = when {
+            on -> if (Pal.isDark(litColor)) 0xFFFFFFFF.toInt() else Pal.INK
+            kind == Kind.REC -> Pal.REC_DIM
             else -> Pal.TEXT
         }
         val cx = width / 2f
