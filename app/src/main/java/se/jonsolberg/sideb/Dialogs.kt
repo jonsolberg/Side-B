@@ -448,7 +448,7 @@ object Dialogs {
         a.builder().setTitle(R.string.title_speed).setView(a.scrolled(box)).setPositiveButton(R.string.close, null).show()
     }
 
-    fun tuner(a: MainActivity) {
+    fun tuner(a: MainActivity, demo: Boolean = false) {
         val e = a.engine
         val box = a.vbox()
         val view = se.jonsolberg.sideb.ui.TunerView(a)
@@ -474,6 +474,11 @@ object Dialogs {
                 val w = e.tunerWrite
                 val len = buf.size
                 for (i in 0 until len) buf[i] = ring[(w - len + i + ring.size * 2) and (ring.size - 1)]
+                if (demo) {
+                    // screenshots: a low E a little flat, synthesized
+                    val f0 = 82.2f
+                    for (i in 0 until len) buf[i] = (0.3 * kotlin.math.sin(2 * Math.PI * f0 * i / AudioEngine.SR) + 0.15 * kotlin.math.sin(4 * Math.PI * f0 * i / AudioEngine.SR)).toFloat()
+                }
                 val r = pitch.detect(buf, AudioEngine.SR)
                 view.level = r?.db ?: run {
                     var s = 0.0; for (v in buf) s += v * v

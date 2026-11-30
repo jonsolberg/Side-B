@@ -281,7 +281,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "track" -> Dialogs.trackMenu(this, 3)
                 "manual" -> openManual()
                 "speed" -> Dialogs.varispeed(this)
-                "tuner" -> Dialogs.tuner(this)
+                "tuner" -> Dialogs.tuner(this, demo = true)
                 "settings" -> Dialogs.settings(this)
                 "input" -> Dialogs.inputPick(this, 0)
                 "markers" -> Dialogs.markers(this)

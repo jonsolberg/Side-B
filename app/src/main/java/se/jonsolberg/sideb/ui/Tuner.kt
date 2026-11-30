@@ -216,7 +216,8 @@ class TunerView(ctx: Context) : View(ctx) {
     private var hadSig = false
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(250f).roundToInt())
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, (dp(20f) + minOf(w * 0.42f, dp(150f)) + dp(100f)).roundToInt())
     }
 
     override fun onDraw(c: Canvas) {
@@ -265,18 +266,19 @@ class TunerView(ctx: Context) : View(ctx) {
             c.drawLine(cx + (cos(ang) * r0).toFloat(), cy + (sin(ang) * r0).toFloat(), cx + (cos(ang) * r1).toFloat(), cy + (sin(ang) * r1).toFloat(), p)
         }
         // needle
+        // needle: a segment along the scale, so the note can sit in the middle of the gauge
         val na = Math.toRadians(270.0 + (if (live) disp else 0f) / 50.0 * sweep / 2)
         p.color = if (live) stateColor else Pal.withAlpha(Pal.DIM, 0.5f)
-        p.strokeWidth = dp(3.5f)
-        c.drawLine(cx, cy, cx + (cos(na) * (rad - dp(4f))).toFloat(), cy + (sin(na) * (rad - dp(4f))).toFloat(), p)
+        p.strokeWidth = dp(4f)
+        val n0 = rad * 0.6f; val n1 = rad + dp(6f)
+        c.drawLine(cx + (cos(na) * n0).toFloat(), cy + (sin(na) * n0).toFloat(), cx + (cos(na) * n1).toFloat(), cy + (sin(na) * n1).toFloat(), p)
         p.style = Paint.Style.FILL
-        c.drawCircle(cx, cy, dp(7f), p)
 
         // note, octave and cents
         t.typeface = Typeface.DEFAULT_BOLD
         t.textSize = dp(56f)
         t.color = if (live) (if (inTune) Pal.PLAY else Pal.TEXT) else Pal.withAlpha(Pal.DIM, 0.5f)
-        val noteY = cy - rad * 0.32f
+        val noteY = cy - rad * 0.1f
         c.drawText(if (live) Pitch.noteName(midi) else "–", cx, noteY, t)
         if (live && r != null) {
             t.typeface = Typeface.DEFAULT
