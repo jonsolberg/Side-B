@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Path
 import android.os.SystemClock
 import android.view.GestureDetector
@@ -153,7 +154,9 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val xi = xOf(pr.locIn); val xo = xOf(pr.locOut)
                 val di = abs(e.x - xi); val dO = abs(e.x - xo)
                 val grab = dp(22f)
-                if (di < grab || dO < grab) dragLoc = if (di <= dO) 1 else 2
+                // a touch on a marker's name tag is for the marker, even right next to a locator flag
+                val onTag = e.y < dp(15f) && markerTags.values.any { e.x >= it.left && e.x <= it.right }
+                if (!onTag && (di < grab || dO < grab)) dragLoc = if (di <= dO) 1 else 2
                 if (dragLoc == 0) markerNear(e.x)?.let { m -> dragMarker = m; dragLoc = 3 }
             }
             consumed = false
@@ -237,7 +240,11 @@ class TimelineView(ctx: Context) : View(ctx) {
     private var consumed = false
     private var dragMarker: se.jonsolberg.sideb.project.Marker? = null
 
+    /** Where each marker's name tag was drawn, so tapping the tag opens the marker too. */
+    private val markerTags = HashMap<se.jonsolberg.sideb.project.Marker, RectF>()
+
     private fun markerNear(x: Float): se.jonsolberg.sideb.project.Marker? {
+        markerTags.entries.firstOrNull { x >= it.value.left - dp(2f) && x <= it.value.right + dp(2f) }?.let { return it.key }
         val m = project?.markers?.minByOrNull { abs(xOf(it.frame) - x) } ?: return null
         return if (abs(xOf(m.frame) - x) < dp(16f)) m else null
     }
@@ -387,6 +394,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         }
         // Markers: a small diamond on the ruler, a faint line down the tape and the name
         t.textSize = dp(9f)
+        markerTags.clear()
         for (m in pr.markers) {
             val x = xOf(m.frame)
             if (x < labelW - dp(4f) || x > w + dp(4f)) continue
@@ -399,8 +407,20 @@ class TimelineView(ctx: Context) : View(ctx) {
             path.moveTo(x, my - dp(5f)); path.lineTo(x + dp(4f), my); path.lineTo(x, my + dp(5f)); path.lineTo(x - dp(4f), my); path.close()
             p.style = Paint.Style.FILL
             c.drawPath(path, p)
+            // the name in an outlined tag with a ▾, like the track names: tap it to edit the marker
+            val label = m.name + " ▾"
+            val tl = x + dp(5f); val tw = t.measureText(label)
+            val tag = markerTags.getOrPut(m) { RectF() }
+            tag.set(tl, dp(1f), tl + tw + dp(8f), dp(13f))
+            p.color = Pal.withAlpha(Pal.BLUE, if (m === dragMarker) 0.35f else 0.14f)
+            c.drawRoundRect(tag, dp(3f), dp(3f), p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dp(1f)
+            p.color = Pal.withAlpha(Pal.BLUE, 0.75f)
+            c.drawRoundRect(tag, dp(3f), dp(3f), p)
+            p.style = Paint.Style.FILL
             t.color = Pal.BLUE
-            c.drawText(m.name, x + dp(5f), dp(9f), t)
+            c.drawText(label, tl + dp(4f), dp(10.3f), t)
         }
 
         // Locator flags
