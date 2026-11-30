@@ -540,10 +540,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             }
         }
         content.addView(tabs)
-        content.addView(TextView(this).apply {
-            text = getString(R.string.mixer_hint); setTextColor(Pal.DIM); textSize = 10f; gravity = Gravity.END
-            setPadding(0, dpi(2f), dpi(2f), 0)
-        })
+        // An engraved seam between the button rows and the desk: a dark line with a faint light one below
+        content.addView(View(this).apply { setBackgroundColor(Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.6f else 0.18f)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(1f)).apply { topMargin = dpi(7f); leftMargin = dpi(2f); rightMargin = dpi(2f) })
+        content.addView(View(this).apply { setBackgroundColor(Pal.withAlpha(0xFFFFFFFF.toInt(), if (Pal.dark) 0.07f else 0.8f)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(1f)).apply { bottomMargin = dpi(3f); leftMargin = dpi(2f); rightMargin = dpi(2f) })
 
         // Desk: four strips at a time, a tab to flip to the other four, and the master.
         val desk = LinearLayout(this)
