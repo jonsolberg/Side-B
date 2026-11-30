@@ -248,6 +248,7 @@ object Offline {
         }
         if (!handled) AudioDecoder.decode(ctx, uri, progress, feed)
         b.rebuildPeaks(start, w)
+        return e
     }
 
     // ---------------- editing (all undoable) ----------------
