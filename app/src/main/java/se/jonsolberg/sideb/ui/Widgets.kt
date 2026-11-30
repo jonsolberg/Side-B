@@ -153,7 +153,7 @@ class KnobView(
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Pal.DIM }
     private val arc = RectF()
     /** Height of the control in dp (the knob grows with it). */
-    var heightDp = 56f
+    var heightDp = 62f
     /** Optional printed scale: labels at the start, the middle and the end of the travel. */
     var scaleLabels: Array<String>? = null
     private var shaderKey = 0f
@@ -173,9 +173,9 @@ class KnobView(
 
     override fun onDraw(c: Canvas) {
         val big = heightDp > 70f
-        val labelH = dp(if (big) 15f else 13f)
+        val labelH = dp(if (big) 15f else 12f)
         val topPad = dp(if (scaleLabels != null) 10f else 2f)
-        val size = min(width.toFloat() - dp(6f), height - labelH - topPad - dp(2f))
+        val size = min(width.toFloat() - dp(4f), height - labelH - topPad - dp(1f))
         val cx = width / 2f
         val cy = topPad + size / 2
         val r = size / 2 - dp(1f)
@@ -189,7 +189,7 @@ class KnobView(
             c.drawCircle(cx + (cos(a) * r).toFloat(), cy + (sin(a) * r).toFloat(), dp(if (mid) 1.5f else 0.9f), paint)
         }
         // Value arc
-        val ar = r - dp(3.5f)
+        val ar = r - dp(3f)
         arc.set(cx - ar, cy - ar, cx + ar, cy + ar)
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
@@ -200,7 +200,7 @@ class KnobView(
         if (bipolar) c.drawArc(arc, 270f, (norm - 0.5f) * 270f, false, paint)
         else c.drawArc(arc, 135f, norm * 270f, false, paint)
         // The knob: a shadow, a skirt and a domed cap, lit from above
-        val kr = ar - dp(if (big) 6f else 4f)
+        val kr = ar - dp(if (big) 6f else 3.5f)
         if (kr <= 0f) return
         if (shaderKey != kr + cx * 1000 + cy) {
             shaderKey = kr + cx * 1000 + cy
