@@ -43,6 +43,8 @@ import se.jonsolberg.sideb.ui.dpi
 import se.jonsolberg.sideb.ui.knob
 import java.io.File
 import kotlin.math.ln
+import kotlin.math.roundToLong
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** All dialogs and the jobs they start. */
@@ -749,6 +751,98 @@ object Dialogs {
                 a.refreshAll(); a.timeline.invalidate(); a.saveSoon()
             }
             .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /**
+     * Timing for a selection on the tape: stretch it to a number of beats (or to IN–OUT), keeping the
+     * pitch or tape style, and quantize its hits to a grid.
+     */
+    fun timing(a: MainActivity, track: Int, start: Long, end: Long) {
+        val p = a.project ?: return
+        val e = a.engine
+        val box = a.vbox()
+        val len = end - start
+        val beat = p.beatFrames
+        fun beatsText(b: Double) = a.getString(R.string.t_bars, String.format(java.util.Locale.getDefault(), "%.2f", b / p.beatsPerBar))
+        a.note(box, a.getString(R.string.t_now, beatsText(len / beat), String.format(java.util.Locale.getDefault(), "%.2f", len.toDouble() / AudioEngine.SR)))
+
+        // ---- stretch ----
+        a.header(box, R.string.t_stretch)
+        var target = maxOf(1, Math.round(len / beat).toInt())
+        val tText = TextView(a).apply { textSize = 18f; gravity = Gravity.CENTER; setTextColor(Pal.TEXT); typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        fun showT() { tText.text = a.getString(R.string.t_target, target, beatsText(target.toDouble())) }
+        val row = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(a.dialogButton("−") { target = maxOf(1, target - 1); showT() }, LinearLayout.LayoutParams(a.dpi(52f), a.dpi(44f)))
+        row.addView(tText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(a.dialogButton("+") { target = minOf(64 * p.beatsPerBar, target + 1); showT() }, LinearLayout.LayoutParams(a.dpi(52f), a.dpi(44f)))
+        box.addView(row)
+        showT()
+        val quick = LinearLayout(a)
+        for (bars in intArrayOf(1, 2, 4, 8)) quick.addView(a.dialogButton(if (bars == 1) a.getString(R.string.t_one_bar) else a.getString(R.string.t_n_bars, bars)) { target = bars * p.beatsPerBar; showT() }, a.buttonParams(true))
+        box.addView(quick)
+        val keep = CheckBox(a).apply { text = a.getString(R.string.t_keep_pitch); isChecked = a.prefs.getBoolean("keepPitch", true) }
+        box.addView(keep)
+        var dlg: AlertDialog? = null
+        fun stretchTo(newLen: Long) {
+            val kp = keep.isChecked
+            a.prefs.edit().putBoolean("keepPitch", kp).apply()
+            dlg?.dismiss()
+            job(a, R.string.t_stretching, { e.pushEdit(Offline.stretchRange(e, p, track, start, end, newLen.toInt(), kp)) }) {
+                a.timeline.setSelection(track, start, start + newLen)
+            }
+        }
+        box.addView(a.dialogButton(a.getString(R.string.t_stretch_go), true) { stretchTo((target * beat).roundToLong()) }, a.buttonParams())
+        if (p.locOut > p.locIn) box.addView(a.dialogButton(a.getString(R.string.t_fit_inout)) { stretchTo(p.locOut - p.locIn) }, a.buttonParams())
+        a.note(box, a.getString(R.string.t_stretch_note))
+
+        // ---- quantize ----
+        a.header(box, R.string.t_quantize)
+        val hits = TextView(a).apply { setTextColor(Pal.DIM); textSize = 12f }
+        box.addView(hits)
+        Thread { val n = Offline.countHits(p, track, start, end); a.handler.post { hits.text = a.getString(R.string.t_hits, n) } }.start()
+        // grid as fractions of a whole note
+        val grids = listOf("1/4" to 0.25, "1/8" to 0.125, "1/16" to 0.0625, "1/8T" to 1.0 / 12, "1/16T" to 1.0 / 24)
+        var gi = a.prefs.getInt("quantGrid", 1).coerceIn(0, grids.size - 1)
+        val chips = grids.map { Chip(a, it.first) }
+        val gRow = LinearLayout(a)
+        chips.forEachIndexed { k, c ->
+            c.selected2 = k == gi
+            c.setOnClickListener { gi = k; chips.forEachIndexed { m, x -> x.selected2 = m == k } }
+            gRow.addView(c, LinearLayout.LayoutParams(0, a.dpi(40f), 1f).apply { setMargins(a.dpi(2f), a.dpi(2f), a.dpi(2f), a.dpi(2f)) })
+        }
+        box.addView(gRow)
+        val strText = TextView(a).apply { setTextColor(Pal.TEXT) }
+        var strength = a.prefs.getInt("quantStrength", 100)
+        fun showS() { strText.text = a.getString(R.string.t_strength, strength) }
+        val sb = SeekBar(a).apply { max = 100; progress = strength }
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) { strength = v; showS() }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        showS()
+        box.addView(strText); box.addView(sb)
+        box.addView(a.dialogButton(a.getString(R.string.t_quantize_go), true) {
+            a.prefs.edit().putInt("quantGrid", gi).putInt("quantStrength", strength).apply()
+            dlg?.dismiss()
+            val grid = p.quarterFrames * 4 * grids[gi].second
+            var res: se.jonsolberg.sideb.audio.TimeStretch.QuantizeResult? = null
+            job(a, R.string.t_quantizing, {
+                val (ed, q) = Offline.quantizeRange(e, p, track, start, end, grid, strength / 100f)
+                e.pushEdit(ed); res = q
+            }) { res?.let { a.toast(a.getString(R.string.t_quantized, it.moved, it.hits)) } }
+        }, a.buttonParams())
+        a.note(box, a.getString(R.string.t_quantize_note))
+
+        // ---- locators ----
+        a.header(box, R.string.t_locators)
+        box.addView(a.dialogButton(a.getString(R.string.t_set_inout)) {
+            p.locIn = start; p.locOut = end; a.timeline.invalidate(); a.saveSoon(); dlg?.dismiss()
+            a.toast(a.getString(R.string.msg_inout_set))
+        }, a.buttonParams())
+
+        dlg = a.builder().setTitle(a.getString(R.string.t_title, p.tracks[track].name)).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null).show()
     }
 
     fun effects(a: MainActivity) {

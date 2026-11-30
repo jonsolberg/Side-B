@@ -52,6 +52,28 @@
     <string name="e_done">DONE</string>
     <string name="e_moving">Moving…</string>
     <string name="msg_inout_set">IN and OUT set to the selection</string>
+    <string name="e_timing">TIME…</string>
+    <string name="t_title">Timing · %1$s</string>
+    <string name="t_now">Now %1$s (%2$s s)</string>
+    <string name="t_bars">%1$s bars</string>
+    <string name="t_one_bar">1 bar</string>
+    <string name="t_stretch">Stretch to a length</string>
+    <string name="t_target">%1$d beats = %2$s</string>
+    <string name="t_n_bars">%1$d bars</string>
+    <string name="t_keep_pitch">Keep the pitch (off: like tape, the pitch follows the speed)</string>
+    <string name="t_stretch_go">Stretch</string>
+    <string name="t_fit_inout">Fit between IN and OUT</string>
+    <string name="t_stretching">Stretching…</string>
+    <string name="t_stretch_note">Makes the selection exactly that long, e.g. a riff played a little slow so it fills two bars. What follows on the lane is overwritten if it grows; if it shrinks, the end goes quiet.</string>
+    <string name="t_quantize">Quantize</string>
+    <string name="t_hits">%1$d hits found</string>
+    <string name="t_strength">Strength %1$d %%</string>
+    <string name="t_quantize_go">Quantize</string>
+    <string name="t_quantizing">Quantizing…</string>
+    <string name="t_quantized">Moved %1$d of %2$d hits</string>
+    <string name="t_quantize_note">Finds the hits (drum beats, strums, notes) and moves them onto the grid, stretching the sound in between so nothing is cut. Less than 100 % keeps some of the feel.</string>
+    <string name="t_locators">Locators</string>
+    <string name="t_set_inout">Set IN and OUT to the selection</string>
     <string name="bank_switch">Show the other four channel strips</string>
     <string name="mixer_hint">Tap a track name for its menu · double-tap a control to reset it</string>
 

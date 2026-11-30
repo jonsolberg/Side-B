@@ -283,6 +283,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "mixer" -> scroll.scrollTo(0, bottom)
                 "eq" -> { setEqPage(true); scroll.scrollTo(0, bottom) }
                 "bank2" -> { setBank(1, false); scroll.scrollTo(0, bottom) }
+                "timing" -> project?.let { p -> Dialogs.timing(this, 0, (p.barFrames * 2).toLong(), (p.barFrames * 3.8).toLong()) }
                 "select" -> project?.let { p -> timeline.pasteLane = 4; timeline.setSelection(2, (p.barFrames * 9).toLong(), (p.barFrames * 11).toLong()) }
                 "fx" -> Dialogs.effects(this)
                 "export" -> Dialogs.export(this)
@@ -516,7 +517,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         editKey(R.string.e_cut, Pal.TEXT) { editSelection(EditOp.CUT) }
         pasteKey = editKey(R.string.e_paste, Pal.TEXT) { editSelection(EditOp.PASTE) }
         editKey(R.string.e_silence, Pal.REC) { editSelection(EditOp.SILENCE) }
-        editKey(R.string.e_inout, Pal.ACCENT) { editSelection(EditOp.INOUT) }
+        editKey(R.string.e_timing, Pal.ACCENT) { editSelection(EditOp.TIMING) }
         editKey(R.string.e_done, Pal.TEXT) { timeline.clearSelection() }
         val locFrame = android.widget.FrameLayout(this)
         locFrame.addView(locRow)
@@ -876,7 +877,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private lateinit var editRow: LinearLayout
     private lateinit var locRow: LinearLayout
     private lateinit var pasteKey: PillButton
-    private enum class EditOp { COPY, CUT, PASTE, SILENCE, INOUT }
+    private enum class EditOp { COPY, CUT, PASTE, SILENCE, TIMING }
 
     override fun onSelectionChanged() {
         val has = timeline.selTrack >= 0
@@ -917,7 +918,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 }
             }
             EditOp.SILENCE -> Dialogs.job(this, R.string.edit_range, { engine.pushEdit(Off.eraseRange(engine, p, tr, s, e)) })
-            EditOp.INOUT -> { p.locIn = s; p.locOut = e; timeline.invalidate(); saveSoon(); toast(getString(R.string.msg_inout_set)) }
+            EditOp.TIMING -> Dialogs.timing(this, tr, s, e)
         }
     }
 

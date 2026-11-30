@@ -40,6 +40,28 @@
     <string name="e_done">KLAR</string>
     <string name="e_moving">Flyttar…</string>
     <string name="msg_inout_set">IN och OUT satta till markeringen</string>
+    <string name="e_timing">TID…</string>
+    <string name="t_title">Tajming · %1$s</string>
+    <string name="t_now">Nu %1$s (%2$s s)</string>
+    <string name="t_bars">%1$s takter</string>
+    <string name="t_one_bar">1 takt</string>
+    <string name="t_stretch">Sträck till en längd</string>
+    <string name="t_target">%1$d slag = %2$s</string>
+    <string name="t_n_bars">%1$d takter</string>
+    <string name="t_keep_pitch">Behåll tonhöjden (av: som band, tonhöjden följer hastigheten)</string>
+    <string name="t_stretch_go">Sträck</string>
+    <string name="t_fit_inout">Passa in mellan IN och OUT</string>
+    <string name="t_stretching">Sträcker…</string>
+    <string name="t_stretch_note">Gör markeringen exakt så lång, t.ex. ett riff som spelades lite långsamt så att det fyller två takter. Det som kommer efter på spåret skrivs över om den blir längre; blir den kortare tystnar slutet.</string>
+    <string name="t_quantize">Kvantisera</string>
+    <string name="t_hits">%1$d anslag hittade</string>
+    <string name="t_strength">Styrka %1$d %%</string>
+    <string name="t_quantize_go">Kvantisera</string>
+    <string name="t_quantizing">Kvantiserar…</string>
+    <string name="t_quantized">Flyttade %1$d av %2$d anslag</string>
+    <string name="t_quantize_note">Hittar anslagen (trumslag, ackord, toner) och flyttar dem till rutnätet, och sträcker ljudet emellan så att inget klipps bort. Under 100 % behåller lite av känslan.</string>
+    <string name="t_locators">Lokatorer</string>
+    <string name="t_set_inout">Sätt IN och OUT till markeringen</string>
     <string name="bank_switch">Visa de andra fyra kanalerna</string>
     <string name="mixer_hint">Tryck på ett spårnamn för dess meny · dubbeltryck för att nollställa</string>
 

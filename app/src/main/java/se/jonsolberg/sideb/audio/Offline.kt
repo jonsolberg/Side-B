@@ -334,6 +334,45 @@ object Offline {
         b.rebuildPeaks(start, w)
     }
 
+    private fun readRange(p: Project, track: Int, start: Long, end: Long): FloatArray {
+        val n = (end - start).coerceIn(0, 10L * 60 * AudioEngine.SR).toInt()
+        val a = FloatArray(n)
+        p.tracks[track].buffer.read(start, a, 0, n)
+        return a
+    }
+
+    /** Writes [data] at [start], silencing whatever of the old [start, oldEnd) it doesn't cover. One undo step. */
+    private fun replaceRange(engine: AudioEngine, p: Project, track: Int, start: Long, oldEnd: Long, data: FloatArray, label: String): Edit {
+        val e = Edit(label)
+        val b = p.tracks[track].buffer
+        val j = engine.newJournal(p, track)
+        e.journals[track] = j
+        val s = start.coerceAtLeast(0).toInt()
+        val end = maxOf(s + data.size, minOf(oldEnd, b.length.toLong()).toInt())
+        for (i in s until end) {
+            val v = if (i - s < data.size) data[i - s] else 0f
+            if (i < b.length || v != 0f) { if (b.canWrite(i)) { j.saveOne(b, i); b.write(i, v) } }
+        }
+        b.rebuildPeaks(s, end)
+        return e
+    }
+
+    /** Stretches [start, end) of a track to [newLen] frames, keeping the pitch or (tape style) not. */
+    fun stretchRange(engine: AudioEngine, p: Project, track: Int, start: Long, end: Long, newLen: Int, keepPitch: Boolean): Edit {
+        val x = readRange(p, track, start, end)
+        return replaceRange(engine, p, track, start, end, TimeStretch.stretch(x, newLen, keepPitch), "stretch")
+    }
+
+    /** Moves the hits in [start, end) of a track towards a grid of [grid] frames. Returns the edit and the counts. */
+    fun quantizeRange(engine: AudioEngine, p: Project, track: Int, start: Long, end: Long, grid: Double, strength: Float): Pair<Edit, TimeStretch.QuantizeResult> {
+        val x = readRange(p, track, start, end)
+        val q = TimeStretch.quantize(x, start, grid, strength, AudioEngine.SR)
+        return replaceRange(engine, p, track, start, end, q.audio, "quantize") to q
+    }
+
+    /** How many hits there are in [start, end) of a track. */
+    fun countHits(p: Project, track: Int, start: Long, end: Long): Int = TimeStretch.onsets(readRange(p, track, start, end), AudioEngine.SR).size
+
     /** Fades [start, end) of a track in (from silence) or out (to silence). */
     fun fadeRange(engine: AudioEngine, p: Project, track: Int, start: Long, end: Long, fadeIn: Boolean): Edit {
         val e = Edit("fade")
