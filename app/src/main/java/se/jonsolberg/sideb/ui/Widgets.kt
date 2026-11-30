@@ -519,8 +519,9 @@ class MeterView(ctx: Context, private val bars: Int = 1) : View(ctx) {
 }
 
 /**
- * Draws a hardware-style key: a soft shadow, a body lit from above with a highlight along the top
- * edge, and a pressed state that sinks the key and darkens it.
+ * Draws a mixer-style push button: a square-ish cap sitting in a cut-out in the panel, with a
+ * visible side so it looks raised, a face lit from above, and a backlit face with a soft glow when
+ * it's on. Pressing it sinks the cap into the panel.
  */
 class KeyPainter(private val view: View) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -528,19 +529,38 @@ class KeyPainter(private val view: View) {
     private var shader: Shader? = null
     private var key = 0L
 
-    fun draw(c: Canvas, r: RectF, radius: Float, base: Int, pressed: Boolean) {
+    /** How far the face moves down when pressed, so the label can follow it. */
+    fun sink(pressed: Boolean) = if (pressed) 1.5f * view.context.resources.displayMetrics.density else 0f
+
+    fun draw(c: Canvas, r: RectF, radius: Float, base: Int, pressed: Boolean, lit: Boolean = false) {
         val d = view.context.resources.displayMetrics.density
-        // shadow (gone when pressed: the key sits down on the panel)
+        val travel = 2f * d
+        p.shader = null
+        p.style = Paint.Style.FILL
+        // the cut-out in the panel
+        p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.55f else 0.2f)
+        box.set(r.left - 1f * d, r.top - 1f * d, r.right + 1f * d, r.bottom + 1f * d)
+        c.drawRoundRect(box, radius + d, radius + d, p)
+        // glow around a lit cap
+        if (lit) {
+            p.color = Pal.withAlpha(base, if (Pal.dark) 0.35f else 0.25f)
+            box.set(r.left - 2.5f * d, r.top - 2.5f * d, r.right + 2.5f * d, r.bottom + 2.5f * d)
+            c.drawRoundRect(box, radius + 2.5f * d, radius + 2.5f * d, p)
+        }
+        // the side of the cap, seen below the face
+        val sink = sink(pressed)
+        val faceBottom = r.bottom - travel + sink
         if (!pressed) {
-            p.shader = null
-            p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.45f else 0.16f)
-            box.set(r.left, r.top + 1.5f * d, r.right, r.bottom + 1.5f * d)
+            p.color = Pal.shade(base, if (lit) 0.62f else 0.55f)
+            box.set(r.left, r.top + travel, r.right, r.bottom)
             c.drawRoundRect(box, radius, radius, p)
         }
-        val sink = if (pressed) 1f * d else 0f
-        box.set(r.left, r.top + sink, r.right, r.bottom + sink)
-        val hi = if (pressed) Pal.shade(base, 0.9f) else Pal.shade(base, if (Pal.dark) 1.18f else 1.04f)
-        val lo = if (pressed) Pal.shade(base, 0.82f) else Pal.shade(base, if (Pal.dark) 0.82f else 0.93f)
+        // the face
+        box.set(r.left, r.top + sink, r.right, faceBottom)
+        val hi: Int; val lo: Int
+        if (lit) { hi = Pal.shade(base, 1.22f); lo = Pal.shade(base, if (pressed) 0.88f else 0.97f) }
+        else if (pressed) { hi = Pal.shade(base, 0.86f); lo = Pal.shade(base, 0.92f) }
+        else { hi = Pal.shade(base, if (Pal.dark) 1.28f else 1.06f); lo = Pal.shade(base, if (Pal.dark) 0.98f else 0.95f) }
         val k = (box.top.toLong() shl 48) xor (box.bottom.toLong() shl 32) xor (hi.toLong() shl 16) xor lo.toLong()
         if (shader == null || k != key) {
             key = k
@@ -550,20 +570,15 @@ class KeyPainter(private val view: View) {
         p.shader = shader
         c.drawRoundRect(box, radius, radius, p)
         p.shader = null
-        // a thin highlight on the top edge and a darker rim
+        // bevel: a light top edge and a fine dark outline
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1f * d
-        p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.5f else 0.12f)
+        p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.55f else 0.18f)
         c.drawRoundRect(box, radius, radius, p)
-        if (!pressed) {
-            p.color = Pal.withAlpha(0xFFFFFFFF.toInt(), if (Pal.dark) 0.10f else 0.7f)
-            val inset = 0.5f * d
-            c.save()
-            c.clipRect(box.left, box.top, box.right, box.top + radius)
-            box.inset(inset, inset)
-            c.drawRoundRect(box, radius - inset, radius - inset, p)
-            c.restore()
-        }
+        p.color = Pal.withAlpha(0xFFFFFFFF.toInt(), if (lit) 0.45f else if (Pal.dark) 0.14f else 0.8f)
+        p.strokeWidth = 1.2f * d
+        val inset = 0.9f * d
+        c.drawLine(box.left + radius, box.top + inset, box.right - radius, box.top + inset, p)
         p.style = Paint.Style.FILL
     }
 }
@@ -596,11 +611,11 @@ class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, 
     override fun setPressed(pressed: Boolean) { super.setPressed(pressed); invalidate() }
 
     override fun onDraw(c: Canvas) {
-        val inset = dp(2f)
+        val inset = dp(3f)
         r.set(inset, inset, width - inset, height - inset)
         val lit = checked && (!blink || (SystemClock.uptimeMillis() / 350) % 2 == 0L)
-        keys.draw(c, r, dp(6f), if (lit) onColor else Pal.PANEL2, isPressed)
-        if (isPressed) c.translate(0f, dp(1f))
+        keys.draw(c, r, dp(3.5f), if (lit) onColor else Pal.PANEL2, isPressed, lit)
+        c.translate(0f, keys.sink(isPressed) - dp(1f)) // keep the label centred on the face
         t.textSize = dp(sizeSp)
         val maxW = width - dp(8f)
         val tw = t.measureText(text)
@@ -637,8 +652,8 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
         r.set(inset, inset, width - inset, height - inset)
         val on = lit && (!blink || (SystemClock.uptimeMillis() / 300) % 2 == 0L)
         p.style = Paint.Style.FILL
-        keys.draw(c, r, dp(8f), Pal.PANEL2, isPressed)
-        if (isPressed) c.translate(0f, dp(1f))
+        keys.draw(c, r, dp(5f), Pal.PANEL2, isPressed)
+        c.translate(0f, keys.sink(isPressed) - dp(1f))
         val litColor = when (kind) { Kind.REC -> Pal.REC; Kind.PLAY -> Pal.PLAY; else -> Pal.ACCENT }
         if (on) {
             p.color = litColor
