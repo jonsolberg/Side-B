@@ -77,7 +77,7 @@
     <string name="click_volume">Klickvolym</string>
 
     <string name="beats_per_bar">slag / takt</string>
-    <string name="tap_tempo">KNACKA TEMPO</string>
+    <string name="tap_tempo">Knacka tempo</string>
     <string name="tempo_note">Tempot styr taktrutnätet, metronomen, inräkningen och synkade delaytider. Det ändrar inte inspelat ljud.</string>
 
     <string name="fx_note">Varje spår skickar till reverb och delay med sina REVERB- och DELAY-rattar (MIX-sidan). Returerna sitter på masterkanalen.</string>
@@ -135,7 +135,7 @@
     <string name="msg_exported">Exporterat</string>
 
     <string name="about_text">Version %1$s\n\nEn fyrkanals portastudio och skissblock för musiker på språng. Spela in idéer från pedalbordet via USB-C eller med telefonens mikrofon, pålägg, punch-in, mixa med EQ, reverb och delay, mixa ner och exportera.</string>
-    <string name="github">KÄLLKOD PÅ GITHUB</string>
+    <string name="github">Källkod på GitHub</string>
     <string name="support_me">❤️ Stöd mig</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B är fri programvara under GNU General Public License, version 3 eller senare, och levereras utan garanti.</string>
     <string name="title_projects">Projekt</string>
@@ -154,7 +154,7 @@
     <string name="arm_track">Gör redo för inspelning</string>
     <string name="disarm_track">Avaktivera inspelning</string>
     <string name="menu_manual">Manual</string>
-    <string name="manual_button">MANUAL</string>
+    <string name="manual_button">Manual</string>
     <string name="manual_title">Manual för Side B</string>
     <string name="track_menu_hint">Spårmeny: redo, byt namn, ingång, importera, mixa ner, töm</string>
     <string name="language">Språk</string>
@@ -168,8 +168,8 @@
     <string name="menu_markers">Markörer…</string>
     <string name="speed_normal">HASTIGHET</string>
     <string name="speed_sub">%1$s halvtoner · %2$s BPM</string>
-    <string name="semitone_down">−1 HALVTON</string>
-    <string name="semitone_up">+1 HALVTON</string>
+    <string name="semitone_down">−1 halvton</string>
+    <string name="semitone_up">+1 halvton</string>
     <string name="reset">Återställ</string>
     <string name="speed_note">Varispeed, som pitch-ratten på en kassett-portastudio: hela bandet spelar fortare eller långsammare och högre eller lägre. Spela in en stämma i lägre takt så kommer den upp i rätt tempo vid normal uppspelning. Exporter och nermixningar görs alltid i normal hastighet.</string>
     <string name="title_speed">Varispeed</string>
@@ -210,8 +210,8 @@
     <string name="title_takes">Tagningar</string>
     <string name="title_takes_track">Tagningar · %1$d %2$s</string>
     <string name="takes_note">Behåll flera versioner av ett spår och välj den bästa. Inspelningen hamnar på den tagning som är vald. Kopiera den nuvarande först om du bara vill göra om en del av den.</string>
-    <string name="take_new_empty">NY TOM TAGNING</string>
-    <string name="take_new_copy">NY TAGNING SOM KOPIA AV DENNA</string>
+    <string name="take_new_empty">Ny tom tagning</string>
+    <string name="take_new_copy">Ny tagning som kopia av denna</string>
     <string name="take_delete">Radera den här tagningen</string>
     <string name="take_delete_msg">Radera tagning %1$d? Det går inte att ångra.</string>
     <string name="edit_range">Redigera (IN–OUT)…</string>
@@ -234,7 +234,7 @@
     <string name="pedals_midi">Fotpedal och MIDI</string>
     <string name="midi_none">Ingen MIDI-enhet ansluten. Bluetooth-pedaler som fungerar som tangentbord (bladvändare) går också bra.</string>
     <string name="midi_devices">Anslutna: %1$s</string>
-    <string name="pedal_assign">VÄLJ FOTPEDALENS KNAPPAR</string>
+    <string name="pedal_assign">Välj fotpedalens knappar</string>
     <string name="midi_follow">Starta och stoppa med MIDI start/stopp</string>
     <string name="midi_clock">Skicka MIDI-klocka och start/stopp (synka trummaskin eller looper)</string>
     <string name="pedals_note">Vilken MIDI-fotpedal som helst via USB eller Bluetooth MIDI (CC, not eller programbyte) eller en Bluetooth-bladvändare kan styra Side B, även med skärmen släckt.</string>

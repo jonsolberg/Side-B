@@ -75,7 +75,7 @@ object Dialogs {
         }
     }
 
-    private val dangerWords = intArrayOf(R.string.delete, R.string.clear_track, R.string.auto_clear, R.string.take_delete, R.string.edit_cut)
+    private val dangerWords = intArrayOf(R.string.delete, R.string.clear_track, R.string.auto_clear, R.string.take_delete)
 
     fun styleList(a: MainActivity, lv: ListView) {
         lv.divider = android.graphics.drawable.ColorDrawable(Pal.withAlpha(Pal.LINE, 0.6f))

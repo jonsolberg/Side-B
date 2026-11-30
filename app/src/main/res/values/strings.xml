@@ -109,7 +109,7 @@
     <!-- Tempo -->
     <string name="bpm">BPM</string>
     <string name="beats_per_bar">beats / bar</string>
-    <string name="tap_tempo">TAP TEMPO</string>
+    <string name="tap_tempo">Tap tempo</string>
     <string name="tempo_note">The tempo sets the bar grid, the metronome, the count-in and the synced delay times. It doesn\'t change recorded audio.</string>
 
     <!-- Effects -->
@@ -180,7 +180,7 @@
 
     <!-- About -->
     <string name="about_text">Version %1$s\n\nA four-track portastudio and sonic sketch pad for musicians on the go. Record ideas from your pedalboard over USB-C or with the phone\'s microphone, overdub, punch in, mix with EQ, reverb and delay, bounce and export.</string>
-    <string name="github">SOURCE CODE ON GITHUB</string>
+    <string name="github">Source code on GitHub</string>
     <string name="support_me">❤️ Support me</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B is free software under the GNU General Public License, version 3 or later, and comes with no warranty.</string>
     <string name="title_projects">Projects</string>
@@ -199,7 +199,7 @@
     <string name="arm_track">Arm for recording</string>
     <string name="disarm_track">Disarm</string>
     <string name="menu_manual">Manual</string>
-    <string name="manual_button">MANUAL</string>
+    <string name="manual_button">Manual</string>
     <string name="manual_title">Side B manual</string>
     <string name="track_menu_hint">Track menu: arm, rename, input, import, bounce, clear</string>
     <string name="language">Language</string>
@@ -213,8 +213,8 @@
     <string name="menu_markers">Markers…</string>
     <string name="speed_normal">SPEED</string>
     <string name="speed_sub">%1$s semitones · %2$s BPM</string>
-    <string name="semitone_down">−1 SEMITONE</string>
-    <string name="semitone_up">+1 SEMITONE</string>
+    <string name="semitone_down">−1 semitone</string>
+    <string name="semitone_up">+1 semitone</string>
     <string name="reset">Reset</string>
     <string name="speed_note">Varispeed, like the pitch control on a tape portastudio: the whole tape plays faster or slower and higher or lower. Record a part slowed down and it comes back up to speed at normal playback. Exports and bounces are always made at normal speed.</string>
     <string name="title_speed">Varispeed</string>
@@ -255,8 +255,8 @@
     <string name="title_takes">Takes</string>
     <string name="title_takes_track">Takes · %1$d %2$s</string>
     <string name="takes_note">Keep several versions of a track and pick the best one. Recording goes onto the take that is selected. Copy the current take first if you only want to redo part of it.</string>
-    <string name="take_new_empty">NEW EMPTY TAKE</string>
-    <string name="take_new_copy">NEW TAKE AS A COPY OF THIS ONE</string>
+    <string name="take_new_empty">New empty take</string>
+    <string name="take_new_copy">New take as a copy of this one</string>
     <string name="take_delete">Delete this take</string>
     <string name="take_delete_msg">Delete take %1$d? This can\'t be undone.</string>
     <string name="edit_range">Edit (IN–OUT)…</string>
@@ -279,7 +279,7 @@
     <string name="pedals_midi">Foot switch and MIDI</string>
     <string name="midi_none">No MIDI device connected. Bluetooth pedals that act as a keyboard (page turners) work too.</string>
     <string name="midi_devices">Connected: %1$s</string>
-    <string name="pedal_assign">ASSIGN FOOT SWITCH BUTTONS</string>
+    <string name="pedal_assign">Assign foot switch buttons</string>
     <string name="midi_follow">Start and stop with MIDI start/stop</string>
     <string name="midi_clock">Send MIDI clock and start/stop (sync a drum machine or looper)</string>
     <string name="pedals_note">Any MIDI foot switch over USB or Bluetooth MIDI (CC, note or program change) or a Bluetooth page-turner pedal can control Side B, also with the screen off.</string>
