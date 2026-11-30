@@ -654,27 +654,35 @@ object Dialogs {
 
     private var calibDialog: AlertDialog? = null
 
+    /**
+     * Settings, sorted into sections. Each section is its own small page, so the INPUT button can open
+     * just the audio settings.
+     */
     fun settings(a: MainActivity) {
-        val p = a.project ?: return
-        val e = a.engine
+        val items = listOf(
+            R.string.sec_audio to ::audioSettings,
+            R.string.pedals_midi to ::pedalSettings,
+            R.string.sec_click to ::clickSettings,
+            R.string.sec_transport to ::transportSettings,
+            R.string.sec_look to ::lookSettings,
+        )
+        a.builder().setTitle(R.string.title_settings)
+            .setItems(items.map { a.getString(it.first) + "…" }.toTypedArray()) { _, which -> items[which].second(a) }
+            .setNegativeButton(R.string.close, null).show()
+    }
+
+    /** Opens one settings section; [fill] builds its content and gets a way to close the page. */
+    private fun section(a: MainActivity, title: Int, fill: (box: LinearLayout, close: () -> Unit) -> Unit) {
         val box = a.vbox()
         var dlg: AlertDialog? = null
-        a.header(box, R.string.appearance)
-        val themes = listOf("auto", "dark", "light")
-        a.radios(box, listOf(a.getString(R.string.theme_auto), a.getString(R.string.theme_dark), a.getString(R.string.theme_light)),
-            themes.indexOf(a.prefs.getString("theme", "auto")).coerceAtLeast(0)) {
-            a.prefs.edit().putString("theme", themes[it]).apply()
-            dlg?.dismiss()
-            a.saveNow()
-            a.recreate()
-        }
-        a.header(box, R.string.language)
-        val langs = listOf("", "sv", "en")
-        a.radios(box, listOf(a.getString(R.string.lang_auto), "Svenska", "English"), langs.indexOf(Lang.current(a)).coerceAtLeast(0)) {
-            dlg?.dismiss()
-            a.saveNow()
-            Lang.set(a, langs[it])
-        }
+        fill(box) { dlg?.dismiss() }
+        dlg = a.builder().setTitle(title).setView(a.scrolled(box))
+            .setPositiveButton(R.string.close, null).show()
+    }
+
+    /** Input source, latency and outputs. Also what the INPUT button by the counter opens. */
+    fun audioSettings(a: MainActivity) = section(a, R.string.sec_audio) { box, _ ->
+        val e = a.engine
         a.header(box, R.string.input)
         val prefs = listOf(AudioEngine.INPUT_AUTO, AudioEngine.INPUT_MIC, AudioEngine.INPUT_USB)
         a.radios(box, listOf(a.getString(R.string.input_auto), a.getString(R.string.input_mic), a.getString(R.string.input_usb)),
@@ -734,11 +742,14 @@ object Dialogs {
             if (it == 2) a.handler.postDelayed({ if (e.cueSplitFailed) a.toast(a.getString(R.string.msg_cue_split_failed)) }, 1500)
         }
         a.note(box, a.getString(R.string.cue_note))
-        a.header(box, R.string.pedals_midi)
+    }
+
+    fun pedalSettings(a: MainActivity) = section(a, R.string.pedals_midi) { box, close ->
+        val e = a.engine
         val names = Studio.midi.deviceNames
         a.note(box, if (names.isEmpty()) a.getString(R.string.midi_none) else a.getString(R.string.midi_devices, names.joinToString(", ")))
         box.addView(PillButton(a, a.getString(R.string.pedal_assign), Pal.ACCENT, 12f).apply {
-            setOnClickListener { dlg?.dismiss(); pedals(a) }
+            setOnClickListener { close(); pedals(a) }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
         box.addView(CheckBox(a).apply {
             text = a.getString(R.string.midi_follow); isChecked = a.prefs.getBoolean("midiFollow", true)
@@ -749,18 +760,10 @@ object Dialogs {
             setOnCheckedChangeListener { _, c -> a.prefs.edit().putBoolean("midiClock", c).apply(); e.sendClock = c }
         })
         a.note(box, a.getString(R.string.pedals_note))
-        a.header(box, R.string.transport)
-        box.addView(CheckBox(a).apply {
-            text = a.getString(R.string.auto_return); isChecked = e.autoReturn
-            setOnCheckedChangeListener { _, c -> e.autoReturn = c; a.prefs.edit().putBoolean("autoReturn", c).apply() }
-        })
-        a.note(box, a.getString(R.string.auto_return_note))
-        a.header(box, R.string.keep_screen)
-        val ks = listOf("always", "playing", "never")
-        a.radios(box, listOf(a.getString(R.string.keep_always), a.getString(R.string.keep_playing), a.getString(R.string.keep_never)),
-            ks.indexOf(a.prefs.getString("keepScreen", "always")).coerceAtLeast(0)) {
-            a.prefs.edit().putString("keepScreen", ks[it]).apply(); a.updateKeepScreen()
-        }
+    }
+
+    fun clickSettings(a: MainActivity) = section(a, R.string.sec_click) { box, _ ->
+        val p = a.project ?: return@section
         a.header(box, R.string.count_in)
         a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.one_bar), a.getString(R.string.two_bars)), p.countInBars) {
             p.countInBars = it; a.saveSoon()
@@ -777,8 +780,41 @@ object Dialogs {
         })
         a.note(box, a.getString(R.string.click_volume))
         box.addView(vol)
-        dlg = a.builder().setTitle(R.string.title_settings).setView(a.scrolled(box))
-            .setPositiveButton(R.string.close, null).show()
+    }
+
+    fun transportSettings(a: MainActivity) = section(a, R.string.sec_transport) { box, _ ->
+        val e = a.engine
+        a.header(box, R.string.transport)
+        box.addView(CheckBox(a).apply {
+            text = a.getString(R.string.auto_return); isChecked = e.autoReturn
+            setOnCheckedChangeListener { _, c -> e.autoReturn = c; a.prefs.edit().putBoolean("autoReturn", c).apply() }
+        })
+        a.note(box, a.getString(R.string.auto_return_note))
+        a.header(box, R.string.keep_screen)
+        val ks = listOf("always", "playing", "never")
+        a.radios(box, listOf(a.getString(R.string.keep_always), a.getString(R.string.keep_playing), a.getString(R.string.keep_never)),
+            ks.indexOf(a.prefs.getString("keepScreen", "always")).coerceAtLeast(0)) {
+            a.prefs.edit().putString("keepScreen", ks[it]).apply(); a.updateKeepScreen()
+        }
+    }
+
+    fun lookSettings(a: MainActivity) = section(a, R.string.sec_look) { box, close ->
+        a.header(box, R.string.appearance)
+        val themes = listOf("auto", "dark", "light")
+        a.radios(box, listOf(a.getString(R.string.theme_auto), a.getString(R.string.theme_dark), a.getString(R.string.theme_light)),
+            themes.indexOf(a.prefs.getString("theme", "auto")).coerceAtLeast(0)) {
+            a.prefs.edit().putString("theme", themes[it]).apply()
+            close()
+            a.saveNow()
+            a.recreate()
+        }
+        a.header(box, R.string.language)
+        val langs = listOf("", "sv", "en")
+        a.radios(box, listOf(a.getString(R.string.lang_auto), "Svenska", "English"), langs.indexOf(Lang.current(a)).coerceAtLeast(0)) {
+            close()
+            a.saveNow()
+            Lang.set(a, langs[it])
+        }
     }
 
     fun calibrationDone(a: MainActivity, ms: Float?) {

@@ -283,6 +283,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "speed" -> Dialogs.varispeed(this)
                 "tuner" -> Dialogs.tuner(this, demo = true)
                 "settings" -> Dialogs.settings(this)
+                "audio" -> Dialogs.audioSettings(this)
                 "input" -> Dialogs.inputPick(this, 0)
                 "markers" -> Dialogs.markers(this)
                 "takes" -> Dialogs.takes(this, 2)
@@ -423,7 +424,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         counter.addView(lcd, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         tempoBtn = PillButton(this, "120 BPM", Pal.ACCENT, 11f).apply { setOnClickListener { Dialogs.tempo(this@MainActivity) } }
-        inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.settings(this@MainActivity) } }
+        inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.audioSettings(this@MainActivity) } }
         // Varispeed wheel: drag to change, double-tap for normal speed, tap for the dialog.
         speedKnob = se.jonsolberg.sideb.ui.KnobView(this, getString(R.string.speed_normal),
             { v -> ((v - 0.88f) / 0.24f) }, { n -> (0.88f + n * 0.24f).let { if (abs(it - 1f) < 0.004f) 1f else it } },
@@ -596,12 +597,16 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     private fun showMenu(anchor: View) {
         val m = PopupMenu(this, anchor)
-        val items = listOf(
-            R.string.menu_projects, R.string.menu_new_project, R.string.menu_effects, R.string.menu_bounce,
-            R.string.menu_tuner, R.string.menu_markers, R.string.menu_tempo, R.string.menu_settings, R.string.menu_zoom_fit,
-            R.string.menu_manual, R.string.menu_about
+        // Grouped: the project, the song, tools, and the app itself
+        val groups = listOf(
+            listOf(R.string.menu_projects, R.string.menu_new_project, R.string.menu_bounce),
+            listOf(R.string.menu_markers, R.string.menu_tempo, R.string.menu_zoom_fit),
+            listOf(R.string.menu_effects, R.string.menu_tuner),
+            listOf(R.string.menu_settings, R.string.menu_manual, R.string.menu_about),
         )
-        items.forEachIndexed { i, r -> m.menu.add(0, r, i, r) }
+        var order = 0
+        groups.forEachIndexed { g, list -> list.forEach { r -> m.menu.add(g, r, order++, r) } }
+        if (android.os.Build.VERSION.SDK_INT >= 28) m.menu.setGroupDividerEnabled(true)
         m.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.string.menu_projects -> Dialogs.projects(this)
