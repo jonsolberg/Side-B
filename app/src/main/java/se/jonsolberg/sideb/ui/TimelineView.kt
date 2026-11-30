@@ -1,9 +1,11 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
 package se.jonsolberg.sideb.ui
+
+import se.jonsolberg.sideb.project.TrackState
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -27,7 +29,7 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 
 /**
- * The "tape": a ruler with locators and four lanes of waveforms with a playhead.
+ * The "tape": a ruler with locators and eight lanes of waveforms with a playhead.
  * Tap to locate, drag to scroll, pinch to zoom, drag the IN/OUT flags on the ruler,
  * long-press a lane for the track menu.
  */
@@ -59,7 +61,10 @@ class TimelineView(ctx: Context) : View(ctx) {
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(10f); color = Pal.DIM }
     private val path = Path()
     private val rulerH get() = dp(24f)
-    private val labelW get() = dp(30f)
+    private val labelW get() = dp(32f)
+    /** Which bank of strips (0 = 1–4, 1 = 5–8) the desk shows. */
+    var bank = 0
+        set(v) { field = v; invalidate() }
 
     private val scale = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
@@ -92,7 +97,7 @@ class TimelineView(ctx: Context) : View(ctx) {
                 return true
             }
             if (e.x < labelW && e.y > rulerH) {
-                val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
+                val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, TrackState.TRACKS - 1)
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                 callbacks?.onArmToggle(lane)
                 return true
@@ -109,13 +114,13 @@ class TimelineView(ctx: Context) : View(ctx) {
 
         override fun onLongPress(e: MotionEvent) {
             if (e.y < rulerH || dragLoc != 0) return
-            val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
+            val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, TrackState.TRACKS - 1)
             performLongClick()
             callbacks?.onLaneLongPress(lane)
         }
     })
 
-    private fun laneH() = (height - rulerH) / 4f
+    private fun laneH() = (height - rulerH) / TrackState.TRACKS.toFloat()
     private fun frameAt(x: Float): Long = max(0.0, left + (x - labelW) * fpp).roundToLong()
     private fun xOf(frame: Long): Float = (labelW + (frame - left) / fpp).toFloat()
 
@@ -262,7 +267,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         val rh = rulerH
 
         // Lanes
-        for (i in 0 until 4) {
+        for (i in 0 until TrackState.TRACKS) {
             val tr = pr.tracks[i]
             val y0 = rh + i * lh
             p.style = Paint.Style.FILL
@@ -315,7 +320,7 @@ class TimelineView(ctx: Context) : View(ctx) {
         }
 
         // Waveforms
-        for (i in 0 until 4) {
+        for (i in 0 until TrackState.TRACKS) {
             val tr = pr.tracks[i]
             val buf = tr.buffer
             val y0 = rh + i * lh
@@ -361,22 +366,29 @@ class TimelineView(ctx: Context) : View(ctx) {
             p.style = Paint.Style.FILL
             p.color = Pal.RULER
             c.drawRect(0f, y0, labelW, y0 + lh, p)
+            // the lanes whose strips are on the desk right now get a bar in their colour
+            if (i / TrackState.BANK == bank) {
+                p.color = col
+                c.drawRect(0f, y0 + dp(2f), dp(2.5f), y0 + lh - dp(2f), p)
+            }
+            // number and arm button side by side, so they fit the narrower lanes
             t.color = col
-            t.textSize = dp(11f)
+            t.textSize = dp(10.5f)
             t.isFakeBoldText = true
             val num = (i + 1).toString()
-            c.drawText(num, labelW / 2 - t.measureText(num) / 2, y0 + min(lh * 0.42f, dp(16f)), t)
+            val cy = y0 + lh / 2
+            c.drawText(num, dp(9f) - t.measureText(num) / 2, cy + dp(3.8f), t)
             t.isFakeBoldText = false
-            val r = min(dp(7f), lh * 0.18f)
-            val cy = y0 + lh * 0.68f
+            val r = min(dp(6f), lh * 0.2f)
+            val cx = labelW - dp(9.5f)
             if (tr.armed) {
                 p.color = if (recording) Pal.REC else Pal.withAlpha(Pal.REC, if ((SystemClock.uptimeMillis() / 350) % 2 == 0L) 1f else 0.45f)
-                c.drawCircle(labelW / 2, cy, r, p)
+                c.drawCircle(cx, cy, r, p)
             } else {
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = dp(1.5f)
                 p.color = Pal.withAlpha(Pal.REC, 0.6f)
-                c.drawCircle(labelW / 2, cy, r, p)
+                c.drawCircle(cx, cy, r, p)
                 p.style = Paint.Style.FILL
             }
             p.color = Pal.LINE

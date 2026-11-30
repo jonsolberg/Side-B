@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -96,7 +96,9 @@ class TrackState(val index: Int) {
 
     companion object {
         const val INPUT_SUM = 100
-        const val TRACKS = 4
+        const val TRACKS = 8
+        /** Strips shown side by side on the desk; the rest are a bank switch away. */
+        const val BANK = 4
     }
 }
 
@@ -153,6 +155,10 @@ class Project private constructor(val dir: File) {
     /** Varispeed: tape speed, 1 = normal. */
     @Volatile var speed = 1f
     @Volatile var masterLimit = false
+    /** Master balance −1 (left) … +1 (right). */
+    @Volatile var masterBal = 0f
+    /** Master in mono, to check how the mix holds up on a single speaker. */
+    @Volatile var masterMono = false
     /** Named locate points, kept sorted by frame. */
     val markers = java.util.concurrent.CopyOnWriteArrayList<Marker>()
     val tracks = Array(TrackState.TRACKS) { TrackState(it) }
@@ -185,6 +191,7 @@ class Project private constructor(val dir: File) {
         put("clickMode", clickMode); put("clickLevel", clickLevel.toDouble()); put("countInBars", countInBars)
         put("fx", fx.toJson())
         put("speed", speed.toDouble()); put("masterLimit", masterLimit)
+        put("masterBal", masterBal.toDouble()); put("masterMono", masterMono)
         put("markers", JSONArray().apply { markers.forEach { m -> put(JSONObject().put("name", m.name).put("frame", m.frame)) } })
         put("tracks", JSONArray().apply { tracks.forEach { put(it.toJson(it.buffer.length)) } })
     }
@@ -207,6 +214,8 @@ class Project private constructor(val dir: File) {
         o.optJSONObject("fx")?.let { fx.fromJson(it) }
         speed = o.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
         masterLimit = o.optBoolean("masterLimit", false)
+        masterBal = o.optDouble("masterBal", 0.0).toFloat().coerceIn(-1f, 1f)
+        masterMono = o.optBoolean("masterMono", false)
         markers.clear()
         o.optJSONArray("markers")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { m -> markers.add(Marker(m.optString("name", "Marker"), m.optLong("frame", 0))) }

@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  *
  * This program is free software: you can redistribute it and/or modify it under the terms of the
@@ -92,6 +92,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private lateinit var mixTab: PillButton
     private lateinit var eqTab: PillButton
     private val strips = ArrayList<ChannelStrip>()
+    private lateinit var stripRow: LinearLayout
+    private lateinit var bankTab: se.jonsolberg.sideb.ui.BankTab
+    private var bankBtns: List<PillButton> = emptyList()
+    /** Which four strips the desk shows: 0 = 1–4, 1 = 5–8. */
+    var bank = 0; private set
     private lateinit var master: MasterStrip
     private lateinit var keyPlay: TransportKey
     private lateinit var keyRec: TransportKey
@@ -273,9 +278,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         if (shot == "main" || shot == "mixer" || shot == "eq") handler.postDelayed({ engine.play() }, 800)
         handler.postDelayed({
             val bottom = scroll.getChildAt(0).height
+            if (shot != "bank2") setBank(0, false)
             when (shot) {
                 "mixer" -> scroll.scrollTo(0, bottom)
                 "eq" -> { setEqPage(true); scroll.scrollTo(0, bottom) }
+                "bank2" -> { setBank(1, false); scroll.scrollTo(0, bottom) }
                 "fx" -> Dialogs.effects(this)
                 "export" -> Dialogs.export(this)
                 "projects" -> Dialogs.projects(this)
@@ -461,7 +468,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         timeline.callbacks = this
         timeline.background = panelBackground(this, Pal.PANEL, 6f)
         timeline.clipToOutline = true
-        content.addView(timeline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(230f)))
+        content.addView(timeline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(300f)))
 
         // Locators
         val locRow = LinearLayout(this)
@@ -504,26 +511,42 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         tabs.gravity = Gravity.CENTER_VERTICAL
         mixTab = PillButton(this, getString(R.string.tab_mix), Pal.TEXT, 11f).apply { setOnClickListener { setEqPage(false) } }
         eqTab = PillButton(this, getString(R.string.tab_eq), Pal.TEXT, 11f).apply { setOnClickListener { setEqPage(true) } }
-        tabs.addView(mixTab, LinearLayout.LayoutParams(dpi(72f), dpi(32f)))
-        tabs.addView(eqTab, LinearLayout.LayoutParams(dpi(72f), dpi(32f)))
-        val hint = TextView(this).apply {
-            text = getString(R.string.mixer_hint); setTextColor(Pal.DIM); textSize = 10f; gravity = Gravity.END
+        tabs.addView(mixTab, LinearLayout.LayoutParams(dpi(64f), dpi(32f)))
+        tabs.addView(eqTab, LinearLayout.LayoutParams(dpi(64f), dpi(32f)))
+        tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        // Which four strips are on the desk: 1–4 or 5–8 (the master is always there)
+        bankBtns = (0 until TrackState.TRACKS / TrackState.BANK).map { b ->
+            PillButton(this, "${b * TrackState.BANK + 1}–${(b + 1) * TrackState.BANK}", Pal.TEXT, 11f).apply {
+                setOnClickListener { setBank(b, true) }
+                tabs.addView(this, LinearLayout.LayoutParams(dpi(64f), dpi(32f)))
+            }
         }
-        tabs.addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(tabs)
+        content.addView(TextView(this).apply {
+            text = getString(R.string.mixer_hint); setTextColor(Pal.DIM); textSize = 10f; gravity = Gravity.END
+            setPadding(0, dpi(2f), dpi(2f), 0)
+        })
 
-        // Desk: four strips and the master share the width, so everything fits on a phone.
+        // Desk: four strips at a time, a tab to flip to the other four, and the master.
         val desk = LinearLayout(this)
         desk.setPadding(0, dpi(4f), 0, 0)
+        stripRow = LinearLayout(this)
         for (i in 0 until TrackState.TRACKS) {
             val s = ChannelStrip(this, i, this)
             strips.add(s)
-            desk.addView(s, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dpi(3f) })
+            stripRow.addView(s, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dpi(3f) })
         }
+        desk.addView(stripRow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, TrackState.BANK.toFloat()))
+        bankTab = se.jonsolberg.sideb.ui.BankTab(this).apply {
+            setOnClickListener { setBank(1 - this@MainActivity.bank, true) }
+            contentDescription = getString(R.string.bank_switch)
+        }
+        desk.addView(bankTab, LinearLayout.LayoutParams(dpi(18f), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dpi(3f) })
         master = MasterStrip(this, { Dialogs.effects(this) }) { saveSoon() }
         desk.addView(master, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         content.addView(desk, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setEqPage(false)
+        setBank(prefs.getInt("bank", 0).coerceIn(0, TrackState.TRACKS / TrackState.BANK - 1), false)
 
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -597,6 +620,22 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         b.setPadding(dpi(10f), dpi(10f), dpi(10f), dpi(10f))
         b.layoutParams = LinearLayout.LayoutParams(dpi(44f), dpi(44f))
         return b
+    }
+
+    /** Shows strips 1–4 or 5–8, sliding the new ones in from the side they come from. */
+    fun setBank(b: Int, animate: Boolean) {
+        val old = bank
+        bank = b
+        strips.forEachIndexed { i, s -> s.visibility = if (i / TrackState.BANK == b) View.VISIBLE else View.GONE }
+        bankBtns.forEachIndexed { i, btn -> btn.checked = i == b }
+        bankTab.bank = b
+        timeline.bank = b
+        prefs.edit().putInt("bank", b).apply()
+        if (animate && old != b) {
+            stripRow.translationX = (if (b > old) 1 else -1) * stripRow.width * 0.25f
+            stripRow.alpha = 0.3f
+            stripRow.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        }
     }
 
     private fun setEqPage(eq: Boolean) {

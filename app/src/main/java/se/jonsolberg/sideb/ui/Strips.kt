@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -220,7 +220,9 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
     private val revRet = knob(ctx, ctx.getString(R.string.k_rev_return), Fmt.nLin, 0.8f, Fmt::pct) { v -> p?.fx?.reverbReturn = v; onChanged() }
     private val dlyRet = knob(ctx, ctx.getString(R.string.k_dly_return), Fmt.nLin, 0.7f, Fmt::pct) { v -> p?.fx?.delayReturn = v; onChanged() }
     private val dlyFb = knob(ctx, ctx.getString(R.string.k_feedback), Fmt.nLin, 0.35f, Fmt::pct) { v -> p?.fx?.delayFeedback = v; onChanged() }
+    private val bal = knob(ctx, ctx.getString(R.string.k_balance), Fmt.nPan, 0f, Fmt::pan, true) { v -> p?.masterBal = v; onChanged() }
     private val syncBtn = PillButton(ctx, "1/8", Pal.ACCENT, 10f)
+    private val mono = PillButton(ctx, ctx.getString(R.string.b_mono), Pal.YELLOW, 10f)
     val fader = FaderView(ctx, Pal.REC) { v -> p?.masterDb = v; onChanged() }
     private val limit = PillButton(ctx, ctx.getString(R.string.b_limit), Pal.ACCENT, 9f)
     val meter = MeterView(ctx, 2)
@@ -240,13 +242,16 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         fx.setOnClickListener { onFx() }
         addView(fx, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))
         val knobs = LinearLayout(ctx).apply { orientation = VERTICAL }
-        knobs.addView(revRet); knobs.addView(dlyRet); knobs.addView(dlyFb)
+        knobs.addView(revRet); knobs.addView(dlyRet); knobs.addView(dlyFb); knobs.addView(bal)
         syncBtn.setOnClickListener {
             val pr = p ?: return@setOnClickListener
             pr.fx.delaySync = (pr.fx.delaySync + 1) % DelaySync.labels.size
             refreshSync(); onChanged()
         }
         knobs.addView(syncBtn, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(26f)))
+        // listen to the mix in mono, to check it holds up on one speaker
+        mono.setOnClickListener { val pr = p ?: return@setOnClickListener; pr.masterMono = !pr.masterMono; mono.checked = pr.masterMono; onChanged() }
+        knobs.addView(mono, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(26f)))
         addView(knobs, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val spacer = View(ctx)
         addView(spacer, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -276,6 +281,8 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         revRet.setValue(pr.fx.reverbReturn)
         dlyRet.setValue(pr.fx.delayReturn)
         dlyFb.setValue(pr.fx.delayFeedback)
+        bal.setValue(pr.masterBal)
+        mono.checked = pr.masterMono
         fader.setDb(pr.masterDb)
         limit.checked = pr.masterLimit
         meter.reset()

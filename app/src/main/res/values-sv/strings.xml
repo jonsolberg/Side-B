@@ -30,6 +30,9 @@
     <string name="b_click">KLICK</string>
     <string name="b_click_rec">KLICK·REC</string>
     <string name="b_click_on">KLICK·PÅ</string>
+    <string name="k_balance">BAL</string>
+    <string name="b_mono">MONO</string>
+    <string name="bank_switch">Visa de andra fyra kanalerna</string>
     <string name="mixer_hint">Tryck på ett spårnamn för dess meny · dubbeltryck för att nollställa</string>
 
     <string name="k_freq">MID-FREKV</string>

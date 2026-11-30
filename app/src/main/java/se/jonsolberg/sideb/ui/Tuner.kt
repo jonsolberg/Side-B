@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  *

@@ -42,6 +42,9 @@
     <string name="b_click_on">CLICK·ON</string>
     <string name="tab_mix">MIX</string>
     <string name="tab_eq">EQ</string>
+    <string name="k_balance">BAL</string>
+    <string name="b_mono">MONO</string>
+    <string name="bank_switch">Show the other four channel strips</string>
     <string name="mixer_hint">Tap a track name for its menu · double-tap a control to reset it</string>
 
     <!-- Channel strips -->

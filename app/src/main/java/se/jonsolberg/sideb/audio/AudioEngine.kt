@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -42,7 +42,7 @@ import kotlin.math.sin
 fun Edit.dispose() = journals.values.forEach { it.dispose() }
 
 /**
- * The real-time engine: one high-priority thread that reads the input, mixes the four tracks
+ * The real-time engine: one high-priority thread that reads the input, mixes the eight tracks
  * and writes the output in small blocks, like a tape machine that never stops turning while needed.
  */
 class AudioEngine(private val ctx: Context) : InputSource {

@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -76,7 +76,7 @@ object Offline {
         var frames = 0L
         var peak = 0f
         java.io.DataOutputStream(java.io.BufferedOutputStream(java.io.FileOutputStream(tmpF), 1 shl 16)).use { out ->
-            render(p, range, 0xF, fx = true, master = true, useMuteSolo = true, tail = true, progress = { progress(it * 0.7f) }) { l, r, n ->
+            render(p, range, 0xFF, fx = true, master = true, useMuteSolo = true, tail = true, progress = { progress(it * 0.7f) }) { l, r, n ->
                 for (i in 0 until n) {
                     out.writeFloat(l[i]); out.writeFloat(r[i])
                     peak = maxOf(peak, abs(l[i]), abs(r[i]))

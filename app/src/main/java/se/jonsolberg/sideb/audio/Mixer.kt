@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -19,7 +19,7 @@ fun interface InputSource {
 }
 
 /**
- * The mixing desk: four channel strips (EQ, fader, pan, sends), shared reverb and delay, master.
+ * The mixing desk: eight channel strips (EQ, fader, pan, sends), shared reverb and delay, master.
  * The same code renders live playback and offline exports, so exports sound like playback.
  */
 class Mixer(private val sr: Int) {
@@ -52,7 +52,7 @@ class Mixer(private val sr: Int) {
      */
     fun render(
         p: Project, pos: Long, n: Int, outL: FloatArray, outR: FloatArray,
-        mask: Int = 0xF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
+        mask: Int = 0xFF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
         useMuteSolo: Boolean = true, input: InputSource? = null, peaks: FloatArray? = null
     ) = render(p, pos.toDouble(), 1.0, n, outL, outR, mask, tape, fx, master, useMuteSolo, input, peaks)
 
@@ -68,7 +68,7 @@ class Mixer(private val sr: Int) {
      */
     fun render(
         p: Project, pos: Double, rate: Double, n: Int, outL: FloatArray, outR: FloatArray,
-        mask: Int = 0xF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
+        mask: Int = 0xFF, tape: Boolean = true, fx: Boolean = true, master: Boolean = true,
         useMuteSolo: Boolean = true, input: InputSource? = null, peaks: FloatArray? = null,
         cueL: FloatArray? = null, cueR: FloatArray? = null, automation: Boolean = true, live: Boolean = false
     ) {
@@ -139,6 +139,12 @@ class Mixer(private val sr: Int) {
         if (master) {
             val mg = dbToGain(p.masterDb)
             if (mg != 1f) for (i in 0 until n) { outL[i] *= mg; outR[i] *= mg }
+            if (p.masterMono) for (i in 0 until n) { val m = (outL[i] + outR[i]) * 0.5f; outL[i] = m; outR[i] = m }
+            val bal = p.masterBal
+            if (bal != 0f) {
+                val gl = if (bal > 0f) 1f - bal else 1f; val gr = if (bal < 0f) 1f + bal else 1f
+                for (i in 0 until n) { outL[i] *= gl; outR[i] *= gr }
+            }
             if (p.masterLimit) limiter.process(outL, outR, n)
         }
     }

@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -16,7 +16,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * A synthesized four-track sketch, used only by debug builds to make the README screenshots
+ * A synthesized multitrack sketch, used only by debug builds to make the README screenshots
  * (adb: am start -n se.jonsolberg.sideb/.MainActivity --ez demo true --es shot main).
  */
 object DemoSong {
@@ -130,9 +130,39 @@ object DemoSong {
             pos += beats * beat
         }
 
-        val data = arrayOf(drums, bass, gtr, mel)
-        val names = arrayOf("Drums", "Bass", "Guitar", "Melody")
-        for (t in 0 until 4) {
+        // 5 – soft pad on the chords from the chorus, 6 – shaker, 7 – a harmony line
+        val pad = FloatArray(total)
+        for (b in 8 until BARS) {
+            val chord = chords[(b / 2) % 4]
+            val start = (b * bar).roundToInt()
+            for (i in 0 until bar.roundToInt()) {
+                if (start + i >= total) break
+                val t = i.toDouble() / SR
+                val env = minOf(1.0, t * 4) * minOf(1.0, (bar / SR - t) * 6)
+                var v = 0.0
+                for (f in chord.take(4)) v += sin(2 * PI * f * 2 * t) + 0.2 * sin(2 * PI * f * 4.01 * t)
+                pad[start + i] += (v * env * 0.05).toFloat()
+            }
+        }
+        val shaker = FloatArray(total)
+        for (s in 0 until BARS * 8) {
+            if (s < 4 * 8) continue
+            val start = (s * beat / 2).roundToInt()
+            for (i in 0 until (0.08 * SR).toInt()) {
+                if (start + i >= total) break
+                val t = i.toDouble() / SR
+                shaker[start + i] += ((rnd.nextFloat() * 2 - 1) * sin(PI * minOf(1.0, t / 0.08)) * (if (s % 2 == 1) 0.22 else 0.13)).toFloat()
+            }
+        }
+        val harm = FloatArray(total)
+        for (i in 0 until total) {
+            val j = i - (8 * bar).roundToInt()
+            if (j < 0) continue
+            harm[i] = mel.getOrElse((4 * bar).roundToInt() + j) { 0f } * 0.6f
+        }
+        val data = arrayOf(drums, bass, gtr, mel, pad, shaker, harm)
+        val names = arrayOf("Drums", "Bass", "Guitar", "Melody", "Pad", "Shaker", "Harmony")
+        for (t in data.indices) {
             val tb: TrackBuffer = p.tracks[t].buffer
             val d = data[t]
             var last = 0
@@ -151,6 +181,9 @@ object DemoSong {
         p.markers.add(se.jonsolberg.sideb.project.Marker("Chorus", (8 * bar).toLong()))
         p.markers.add(se.jonsolberg.sideb.project.Marker("Outro", (14 * bar).toLong()))
         p.tracks[2].comp = 0.35f
+        p.tracks[4].apply { volumeDb = -6f; pan = -0.2f; reverbSend = 0.5f; lowCut = true }
+        p.tracks[5].apply { volumeDb = -9f; pan = 0.55f; eqHigh = 3f; lowCut = true }
+        p.tracks[6].apply { volumeDb = -7f; pan = -0.5f; reverbSend = 0.4f; delaySend = 0.2f; lowCut = true }
         // a fade-up and a dip on the melody, set to read
         p.tracks[3].autoVol.punch(0, (4 * bar).toLong(), -30f, false)
         p.tracks[3].autoVol.punch((6 * bar).toLong(), (6 * bar).toLong(), -2f, false)

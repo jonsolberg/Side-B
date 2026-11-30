@@ -1,5 +1,5 @@
 /*
- * Side B – a four-track portastudio for Android
+ * Side B – an eight-track portastudio for Android
  * Copyright (C) 2026 Jon Solberg
  * Licensed under the GNU General Public License v3 or later. See the LICENSE file for details.
  */
@@ -39,7 +39,7 @@ object Pal {
     /** Meter/fader slots, text on lit buttons, fader caps, alternate lanes, ruler, transport bar, master strip. */
     var SLOT = 0; var INK = 0; var CAP = 0; var LANE_ALT = 0; var RULER = 0; var TRANSPORT = 0; var MASTER = 0
     var REC_DIM = 0; var CLIP_OFF = 0
-    var TRACK = IntArray(4)
+    var TRACK = IntArray(8)
 
     private fun c(v: Long) = v.toInt()
 
@@ -55,7 +55,7 @@ object Pal {
             SLOT = c(0xFF07090C); INK = c(0xFF0B0D11); CAP = c(0xFFD9DEE7); LANE_ALT = c(0xFF131720)
             RULER = c(0xFF0A0D12); TRANSPORT = c(0xFF0A0C10); MASTER = c(0xFF1D2230)
             REC_DIM = c(0xFFB04050); CLIP_OFF = c(0xFF2A303B)
-            TRACK = intArrayOf(c(0xFFFF6B6B), c(0xFFFFB84D), c(0xFF2EC4B6), c(0xFF9B8CFF))
+            TRACK = intArrayOf(c(0xFFFF6B6B), c(0xFFFFB84D), c(0xFF2EC4B6), c(0xFF9B8CFF), c(0xFFF472D0), c(0xFFA3E635), c(0xFF38BDF8), c(0xFFFF9E7A))
         } else {
             BG = c(0xFFEEF1F6); PANEL = c(0xFFFFFFFF); PANEL2 = c(0xFFE4E9F1); LINE = c(0xFFC9D1DD)
             TEXT = c(0xFF161A22); DIM = c(0xFF5E6775)
@@ -64,7 +64,7 @@ object Pal {
             SLOT = c(0xFFD3D9E3); INK = c(0xFF11141A); CAP = c(0xFF3A4252); LANE_ALT = c(0xFFF5F7FA)
             RULER = c(0xFFE4E9F1); TRANSPORT = c(0xFFE4E9F1); MASTER = c(0xFFF4F6FA)
             REC_DIM = c(0xFFD06070); CLIP_OFF = c(0xFFD3D9E3)
-            TRACK = intArrayOf(c(0xFFE5484D), c(0xFFE08A00), c(0xFF12A594), c(0xFF6E5BEF))
+            TRACK = intArrayOf(c(0xFFE5484D), c(0xFFE08A00), c(0xFF12A594), c(0xFF6E5BEF), c(0xFFD6409F), c(0xFF5D9E0F), c(0xFF0B87C6), c(0xFFE2683C))
         }
     }
 
@@ -680,6 +680,53 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
                 path.moveTo(cx + s * 0.9f, cy - s * 0.8f); path.lineTo(cx - s * 0.6f, cy); path.lineTo(cx + s * 0.9f, cy + s * 0.8f); path.close()
                 c.drawPath(path, p)
             }
+        }
+    }
+}
+
+/**
+ * The tab at the edge of the channel strips that flips the desk between strips 1–4 and 5–8: a tall
+ * key with an arrow and the bank it leads to, so it's plain there are more strips.
+ */
+class BankTab(ctx: Context) : View(ctx) {
+    /** 0 when strips 1–4 show (the tab leads to 5–8), 1 when 5–8 show. */
+    var bank = 0
+        set(v) { field = v; invalidate() }
+    private val keys = KeyPainter(this)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val r = RectF()
+    private val path = Path()
+
+    init { isClickable = true; isFocusable = true }
+
+    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); invalidate() }
+
+    override fun onDraw(c: Canvas) {
+        val inset = dp(2f)
+        r.set(inset, inset, width - inset, height - inset)
+        keys.draw(c, r, dp(4f), Pal.PANEL2, isPressed)
+        c.translate(0f, keys.sink(isPressed) - dp(1f))
+        val cx = width / 2f
+        val cy = height / 2f
+        // arrow pointing to the other bank
+        p.color = Pal.TEXT
+        p.style = Paint.Style.FILL
+        val s = dp(5f)
+        path.reset()
+        if (bank == 0) { path.moveTo(cx - s * 0.6f, cy - s); path.lineTo(cx + s * 0.6f, cy); path.lineTo(cx - s * 0.6f, cy + s) }
+        else { path.moveTo(cx + s * 0.6f, cy - s); path.lineTo(cx - s * 0.6f, cy); path.lineTo(cx + s * 0.6f, cy + s) }
+        path.close()
+        c.drawPath(path, p)
+        // the other bank's numbers, written along the tab, above and below the arrow
+        t.textSize = dp(10f)
+        t.color = Pal.DIM
+        val label = if (bank == 0) "5–8" else "1–4"
+        for (y in floatArrayOf(cy - dp(60f), cy + dp(60f))) {
+            c.save()
+            c.rotate(90f, cx, y)
+            c.drawText(label, cx, y + dp(3.5f), t)
+            c.restore()
         }
     }
 }
