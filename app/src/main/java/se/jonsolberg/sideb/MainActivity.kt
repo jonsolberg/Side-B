@@ -367,6 +367,12 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(dpi(12f), dpi(8f), dpi(8f), dpi(8f))
             setOnClickListener { Dialogs.projects(this@MainActivity) }
+            // a ▾ shows that the name opens the project list
+            getDrawable(R.drawable.ic_expand)?.mutate()?.let { d ->
+                d.setTint(Pal.DIM); d.setBounds(0, 0, dpi(18f), dpi(18f)); setCompoundDrawables(null, null, d, null)
+            }
+            compoundDrawablePadding = dpi(2f)
+            contentDescription = getString(R.string.menu_projects)
         }
         top.addView(projectName, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         undoBtn = iconButton(R.drawable.ic_undo, R.string.undo) { Dialogs.undo(this) }
@@ -597,11 +603,10 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     private fun showMenu(anchor: View) {
         val m = PopupMenu(this, anchor)
-        // Only what has no button of its own (tempo, tuner, reverb & delay and the input are on the desk;
-        // a new project is in the project list). Grouped: the project, the tape, the app.
+        // Only what isn't reachable elsewhere: projects open from the project name, bounce from a
+        // track's menu, markers from their flags, tempo/tuner/input/FX from their buttons.
         val groups = listOf(
-            listOf(R.string.menu_projects, R.string.menu_bounce),
-            listOf(R.string.menu_markers, R.string.menu_zoom_fit),
+            listOf(R.string.menu_zoom_fit),
             listOf(R.string.menu_settings, R.string.menu_manual, R.string.menu_about),
         )
         var order = 0
