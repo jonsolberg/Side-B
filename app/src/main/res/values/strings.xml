@@ -188,7 +188,7 @@
     <string name="title_projects">Projects</string>
     <string name="title_effects">Reverb &amp; delay</string>
     <string name="title_bounce">Bounce tracks</string>
-    <string name="title_tempo">Tempo &amp; metre</string>
+    <string name="title_tempo">Tempo &amp; time signature</string>
     <string name="sec_audio">Audio in and out</string>
     <string name="sec_click">Metronome and count-in</string>
     <string name="sec_transport">Transport and screen</string>
