@@ -324,6 +324,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         val p = project ?: return
         projectName.text = p.name
         strips.forEachIndexed { i, s -> s.bind(p.tracks[i]) }
+        timeline.clearSelection()
         master.bind(p)
         timeline.project = p
         if (zoom) timeline.post { timeline.zoomToFit() }
@@ -471,7 +472,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         content.addView(timeline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(300f)))
 
         // Locators
-        val locRow = LinearLayout(this)
+        locRow = LinearLayout(this)
         locRow.setPadding(0, dpi(4f), 0, dpi(4f))
         val setIn = PillButton(this, getString(R.string.b_in), Pal.ACCENT, 11f)
         // Setting IN past OUT (or OUT before IN) pushes the other marker one bar away instead of refusing.
@@ -504,7 +505,22 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         for (b in listOf(setIn, setOut, loopBtn, punchBtn, clickBtn, markBtn)) {
             locRow.addView(b, LinearLayout.LayoutParams(0, dpi(34f), 1f))
         }
-        content.addView(locRow)
+        // While sound is selected on a lane, the edit keys take the locator row's place.
+        editRow = LinearLayout(this).apply { setPadding(0, dpi(4f), 0, dpi(4f)); visibility = View.GONE }
+        fun editKey(label: Int, color: Int, run: () -> Unit) = PillButton(this, getString(label), color, 11f).apply {
+            setOnClickListener { run() }
+            editRow.addView(this, LinearLayout.LayoutParams(0, dpi(34f), 1f))
+        }
+        editKey(R.string.e_copy, Pal.TEXT) { editSelection(EditOp.COPY) }
+        editKey(R.string.e_cut, Pal.TEXT) { editSelection(EditOp.CUT) }
+        pasteKey = editKey(R.string.e_paste, Pal.TEXT) { editSelection(EditOp.PASTE) }
+        editKey(R.string.e_silence, Pal.REC) { editSelection(EditOp.SILENCE) }
+        editKey(R.string.e_inout, Pal.ACCENT) { editSelection(EditOp.INOUT) }
+        editKey(R.string.e_done, Pal.TEXT) { timeline.clearSelection() }
+        val locFrame = android.widget.FrameLayout(this)
+        locFrame.addView(locRow)
+        locFrame.addView(editRow)
+        content.addView(locFrame)
 
         // Mixer page tabs
         val tabs = LinearLayout(this)
@@ -854,6 +870,55 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     }
 
     override fun onLaneLongPress(track: Int) = Dialogs.trackMenu(this, track)
+
+    // ---- Editing sound on the tape ----
+    private lateinit var editRow: LinearLayout
+    private lateinit var locRow: LinearLayout
+    private lateinit var pasteKey: PillButton
+    private enum class EditOp { COPY, CUT, PASTE, SILENCE, INOUT }
+
+    override fun onSelectionChanged() {
+        val has = timeline.selTrack >= 0
+        editRow.visibility = if (has) View.VISIBLE else View.GONE
+        locRow.visibility = if (has) View.INVISIBLE else View.VISIBLE
+        pasteKey.dimmed = Studio.clipFrames <= 0
+        timeline.pasteReady = Studio.clipFrames > 0
+    }
+
+    override fun onMoveSelection(src: Int, start: Long, end: Long, dst: Int, at: Long) {
+        val p = project ?: return
+        Dialogs.job(this, R.string.e_moving, {
+            engine.pushEdit(se.jonsolberg.sideb.audio.Offline.moveRange(engine, p, src, start, end, dst, at, java.io.File(cacheDir, "move.f32")))
+        })
+    }
+
+    private fun editSelection(op: EditOp) {
+        val p = project ?: return
+        val tr = timeline.selTrack
+        if (tr < 0) return
+        val s = timeline.selStart; val e = timeline.selEnd
+        val Off = se.jonsolberg.sideb.audio.Offline
+        when (op) {
+            EditOp.COPY -> Dialogs.job(this, R.string.edit_range, { Studio.clipFrames = Off.copyRange(p, tr, s, e, Studio.clipFile) }) {
+                toast(getString(R.string.msg_copied)); onSelectionChanged()
+            }
+            EditOp.CUT -> Dialogs.job(this, R.string.edit_range, {
+                Studio.clipFrames = Off.copyRange(p, tr, s, e, Studio.clipFile)
+                engine.pushEdit(Off.eraseRange(engine, p, tr, s, e))
+            }) { onSelectionChanged() }
+            EditOp.PASTE -> {
+                if (Studio.clipFrames <= 0) { toast(getString(R.string.msg_clipboard_empty)); return }
+                val lane = timeline.pasteLane.takeIf { it >= 0 } ?: tr
+                val at = engine.position.coerceAtLeast(0)
+                val n = Studio.clipFrames
+                Dialogs.job(this, R.string.edit_range, { engine.pushEdit(Off.pasteAt(engine, p, lane, at, Studio.clipFile, n)) }) {
+                    timeline.setSelection(lane, at, at + n) // select what was pasted, ready to move
+                }
+            }
+            EditOp.SILENCE -> Dialogs.job(this, R.string.edit_range, { engine.pushEdit(Off.eraseRange(engine, p, tr, s, e)) })
+            EditOp.INOUT -> { p.locIn = s; p.locOut = e; timeline.invalidate(); saveSoon(); toast(getString(R.string.msg_inout_set)) }
+        }
+    }
 
     override fun onMarkerTap(marker: se.jonsolberg.sideb.project.Marker) = Dialogs.markerMenu(this, marker)
 

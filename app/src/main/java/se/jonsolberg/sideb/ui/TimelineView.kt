@@ -31,7 +31,7 @@ import kotlin.math.roundToLong
 /**
  * The "tape": a ruler with locators and eight lanes of waveforms with a playhead.
  * Tap to locate, drag to scroll, pinch to zoom, drag the IN/OUT flags on the ruler,
- * long-press a lane for the track menu.
+ * long-press a lane number for the track menu; hold on a lane and drag to select sound.
  */
 class TimelineView(ctx: Context) : View(ctx) {
     interface Callbacks {
@@ -40,7 +40,37 @@ class TimelineView(ctx: Context) : View(ctx) {
         fun onLaneLongPress(track: Int)
         fun onArmToggle(track: Int)
         fun onMarkerTap(marker: se.jonsolberg.sideb.project.Marker)
+        /** A sound selection was made, changed or cleared. */
+        fun onSelectionChanged()
+        /** The selection was dragged to [at] on lane [dst]. */
+        fun onMoveSelection(src: Int, start: Long, end: Long, dst: Int, at: Long)
     }
+
+    // ---- Sound selection on a lane: hold and drag to select, drag it to move, drag its edges to resize ----
+    /** Lane of the selection, or −1 for none. */
+    var selTrack = -1; private set
+    var selStart = 0L; private set
+    var selEnd = 0L; private set
+    /** The lane last tapped: where Paste puts the clipboard. */
+    var pasteLane = -1
+    /** Set when the clipboard holds sound, to mark the paste lane. */
+    var pasteReady = false
+        set(v) { field = v; invalidate() }
+    private var moveDF = 0L
+    private var moveLane = 0
+    private var selMoved = false
+
+    fun setSelection(track: Int, start: Long, end: Long) {
+        selTrack = track; selStart = min(start, end); selEnd = max(start, end)
+        invalidate(); callbacks?.onSelectionChanged()
+    }
+
+    fun clearSelection() {
+        if (selTrack < 0) return
+        selTrack = -1; invalidate(); callbacks?.onSelectionChanged()
+    }
+
+    private fun laneAt(y: Float) = ((y - rulerH) / laneH()).toInt().coerceIn(0, TrackState.TRACKS - 1)
 
     var project: Project? = null
     var callbacks: Callbacks? = null
@@ -108,15 +138,31 @@ class TimelineView(ctx: Context) : View(ctx) {
                 val m = markerNear(e.x)
                 if (m != null) callbacks?.onMarkerTap(m)
                 else callbacks?.onLocate(snap(frameAt(e.x)))
-            } else callbacks?.onLocate(frameAt(e.x))
+            } else {
+                pasteLane = laneAt(e.y)
+                invalidate()
+                callbacks?.onLocate(frameAt(e.x))
+            }
             return true
         }
 
         override fun onLongPress(e: MotionEvent) {
             if (e.y < rulerH || dragLoc != 0) return
-            val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, TrackState.TRACKS - 1)
-            performLongClick()
-            callbacks?.onLaneLongPress(lane)
+            val lane = laneAt(e.y)
+            if (e.x < labelW) {
+                // on the lane number: the track menu
+                performLongClick()
+                callbacks?.onLaneLongPress(lane)
+                return
+            }
+            // on the tape: start selecting sound on this lane
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            parent?.requestDisallowInterceptTouchEvent(true)
+            selTrack = lane; pasteLane = lane
+            selStart = frameAt(e.x); selEnd = selStart
+            selAnchor = selStart
+            dragLoc = 4
+            invalidate()
         }
     })
 
@@ -170,6 +216,17 @@ class TimelineView(ctx: Context) : View(ctx) {
                 if (!onTag && (di < grab || dO < grab)) dragLoc = if (di <= dO) 1 else 2
                 if (dragLoc == 0) markerNear(e.x)?.let { m -> dragMarker = m; dragLoc = 3 }
             }
+            if (pr != null && dragLoc == 0 && selTrack >= 0 && e.y > rulerH && e.x >= labelW && laneAt(e.y) == selTrack) {
+                val xs = xOf(selStart); val xe = xOf(selEnd)
+                val edge = dp(14f)
+                when {
+                    abs(e.x - xs) < edge && abs(e.x - xs) <= abs(e.x - xe) -> { dragLoc = 6; selAnchor = selEnd }
+                    abs(e.x - xe) < edge -> { dragLoc = 7; selAnchor = selStart }
+                    e.x > xs && e.x < xe -> { dragLoc = 5; moveDF = 0; moveLane = selTrack }
+                }
+                selMoved = false
+                if (dragLoc >= 5) { parent?.requestDisallowInterceptTouchEvent(true); consumed = false; flagMoved = false; return true.also { gestures.onTouchEvent(e) } }
+            }
             consumed = false
             flagMoved = false
             if (dragLoc != 0 && pr != null) {
@@ -192,6 +249,39 @@ class TimelineView(ctx: Context) : View(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_MOVE) {
             val dx = abs(e.x - downX); val dy = abs(e.y - downY)
             if (dx > slop && dx > dy) parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        if (dragLoc >= 4) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) selMoved = true
+                    when (dragLoc) {
+                        4, 6, 7 -> { val f = frameAt(e.x); selStart = min(selAnchor, f); selEnd = max(selAnchor, f) }
+                        5 -> if (selMoved) {
+                            moveDF = ((e.x - downX) * fpp).roundToLong().coerceAtLeast(-selStart)
+                            moveLane = laneAt(e.y)
+                        }
+                    }
+                    invalidate()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    when (dragLoc) {
+                        4, 6, 7 -> if (selEnd - selStart < AudioEngine.SR / 50) clearSelection() else callbacks?.onSelectionChanged()
+                        5 -> if (selMoved && up && (moveDF != 0L || moveLane != selTrack)) {
+                            callbacks?.onMoveSelection(selTrack, selStart, selEnd, moveLane, selStart + moveDF)
+                            selTrack = moveLane; selStart += moveDF; selEnd += moveDF; pasteLane = moveLane
+                            callbacks?.onSelectionChanged()
+                        } else if (!selMoved && up) { pasteLane = selTrack; callbacks?.onLocate(frameAt(e.x)) }
+                    }
+                    moveDF = 0
+                    dragLoc = 0
+                    consumed = true
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    invalidate()
+                }
+            }
+            gestures.onTouchEvent(e)
+            return true
         }
         if (dragLoc != 0 && !consumed && e.actionMasked == MotionEvent.ACTION_MOVE) {
             val pr = project
@@ -244,6 +334,7 @@ class TimelineView(ctx: Context) : View(ctx) {
 
     // Flag gestures: drag freely (with a tick at each bar line), double-tap to snap to the nearest bar.
     private var flagOffset = 0f
+    private var selAnchor = 0L
     private var flagMoved = false
     private var lastBarCrossed = Long.MIN_VALUE
     private var lastFlagTapAt = 0L
@@ -439,6 +530,47 @@ class TimelineView(ctx: Context) : View(ctx) {
             p.style = Paint.Style.FILL
             t.color = Pal.BLUE
             c.drawText(label, tl + dp(4f), dp(10.3f), t)
+        }
+
+        // Sound selection: a box in the track's colour with grab bars at the edges; while moving, a
+        // second box shows where it will land
+        val lhh = lh
+        if (pasteReady && pasteLane >= 0) {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dp(1.5f)
+            p.color = Pal.withAlpha(Pal.TRACK[pasteLane], 0.9f)
+            val py = rh + pasteLane * lhh
+            c.drawRect(dp(1f), py + dp(1f), labelW - dp(1f), py + lhh - dp(1f), p)
+            p.style = Paint.Style.FILL
+        }
+        if (selTrack >= 0) {
+            val col = Pal.TRACK[selTrack]
+            val y0 = rh + selTrack * lhh
+            val xs = max(labelW, xOf(selStart)); val xe = min(w, xOf(selEnd))
+            if (xe > labelW && xs < w) {
+                p.style = Paint.Style.FILL
+                p.color = Pal.withAlpha(col, if (dragLoc == 5 && selMoved) 0.12f else 0.28f)
+                c.drawRect(xs, y0 + dp(1f), xe, y0 + lhh - dp(1f), p)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = dp(1.5f)
+                p.color = col
+                c.drawRect(xs, y0 + dp(1f), xe, y0 + lhh - dp(1f), p)
+                p.style = Paint.Style.FILL
+                for (x in floatArrayOf(xOf(selStart), xOf(selEnd))) if (x >= labelW && x <= w) {
+                    c.drawRoundRect(x - dp(2.5f), y0 + lhh * 0.25f, x + dp(2.5f), y0 + lhh * 0.75f, dp(2f), dp(2f), p)
+                }
+            }
+            if (dragLoc == 5 && selMoved) {
+                val ty = rh + moveLane * lhh
+                val gx0 = max(labelW, xOf(selStart + moveDF)); val gx1 = min(w, xOf(selEnd + moveDF))
+                p.color = Pal.withAlpha(Pal.TRACK[moveLane], 0.35f)
+                c.drawRect(gx0, ty + dp(1f), gx1, ty + lhh - dp(1f), p)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = dp(2f)
+                p.color = Pal.TEXT
+                c.drawRect(gx0, ty + dp(1f), gx1, ty + lhh - dp(1f), p)
+                p.style = Paint.Style.FILL
+            }
         }
 
         // Locator flags

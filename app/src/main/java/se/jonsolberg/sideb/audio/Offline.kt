@@ -248,7 +248,6 @@ object Offline {
         }
         if (!handled) AudioDecoder.decode(ctx, uri, progress, feed)
         b.rebuildPeaks(start, w)
-        return e
     }
 
     // ---------------- editing (all undoable) ----------------
@@ -288,9 +287,33 @@ object Offline {
     /** Writes [frames] frames from [file] onto a track at [at], replacing what's there. */
     fun pasteAt(engine: AudioEngine, p: Project, track: Int, at: Long, file: File, frames: Int): Edit {
         val e = Edit("paste")
-        val b = p.tracks[track].buffer
         val j = engine.newJournal(p, track)
         e.journals[track] = j
+        pasteInto(p.tracks[track].buffer, j, at, file, frames)
+        return e
+    }
+
+    /**
+     * Moves [start, end) of track [src] to [at] on track [dst] (which may be the same track): the old place
+     * goes silent and the sound replaces what was at the new place. One undo step.
+     */
+    fun moveRange(engine: AudioEngine, p: Project, src: Int, start: Long, end: Long, dst: Int, at: Long, tmp: File): Edit {
+        val n = copyRange(p, src, start, end, tmp)
+        val e = Edit("move")
+        val js = engine.newJournal(p, src)
+        e.journals[src] = js
+        val jd = if (dst == src) js else engine.newJournal(p, dst).also { e.journals[dst] = it }
+        val b = p.tracks[src].buffer
+        val s = start.coerceAtLeast(0).toInt()
+        val en = minOf(end, b.length.toLong()).toInt()
+        for (i in s until en) { js.saveOne(b, i); b.write(i, 0f) }
+        b.rebuildPeaks(s, en)
+        pasteInto(p.tracks[dst].buffer, jd, at, tmp, n)
+        tmp.delete()
+        return e
+    }
+
+    private fun pasteInto(b: TrackBuffer, j: Journal, at: Long, file: File, frames: Int) {
         val bb = java.nio.ByteBuffer.allocate(CHUNK * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         var w = at.coerceAtLeast(0).toInt()
         val start = w
@@ -308,7 +331,6 @@ object Offline {
             }
         }
         b.rebuildPeaks(start, w)
-        return e
     }
 
     /** Fades [start, end) of a track in (from silence) or out (to silence). */

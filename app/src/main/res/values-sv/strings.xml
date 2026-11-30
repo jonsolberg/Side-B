@@ -32,6 +32,14 @@
     <string name="b_click_on">KLICK·PÅ</string>
     <string name="k_balance">BAL</string>
     <string name="b_mono">MONO</string>
+    <string name="e_copy">KOPIERA</string>
+    <string name="e_cut">KLIPP UT</string>
+    <string name="e_paste">KLISTRA</string>
+    <string name="e_silence">TYSTA</string>
+    <string name="e_inout">IN/OUT</string>
+    <string name="e_done">KLAR</string>
+    <string name="e_moving">Flyttar…</string>
+    <string name="msg_inout_set">IN och OUT satta till markeringen</string>
     <string name="bank_switch">Visa de andra fyra kanalerna</string>
     <string name="mixer_hint">Tryck på ett spårnamn för dess meny · dubbeltryck för att nollställa</string>
 
