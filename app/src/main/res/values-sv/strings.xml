@@ -157,6 +157,7 @@
     <string name="lang_auto">Automatiskt (som telefonen)</string>
     <string name="k_comp">KOMP</string>
     <string name="b_limit">LIMIT</string>
+    <string name="lcd_time">TID</string>
     <string name="b_tuner">STÄMMA</string>
     <string name="b_mark">MÄRK</string>
     <string name="menu_tuner">Stämapparat</string>
@@ -168,6 +169,10 @@
     <string name="reset">Återställ</string>
     <string name="speed_note">Varispeed, som pitch-ratten på en kassett-portastudio: hela bandet spelar fortare eller långsammare och högre eller lägre. Spela in en stämma i lägre takt så kommer den upp i rätt tempo vid normal uppspelning. Exporter och nermixningar görs alltid i normal hastighet.</string>
     <string name="title_speed">Varispeed</string>
+    <string name="tuner_up">Stäm upp</string>
+    <string name="tuner_down">Stäm ner</string>
+    <string name="tuner_in">Stämd</string>
+    <string name="tuner_listen">Spela en sträng</string>
     <string name="title_tuner">Stämapparat</string>
     <string name="tuner_note">Spela en sträng i taget. Välj ingången som instrumentet kommer in på. Stämd mot A = 440 Hz.</string>
     <string name="marker_n">Markör %1$d</string>

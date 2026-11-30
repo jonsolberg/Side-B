@@ -8,6 +8,9 @@ package se.jonsolberg.sideb.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -68,6 +71,12 @@ object Pal {
     fun isDark(c: Int): Boolean {
         val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
         return 0.299 * r + 0.587 * g + 0.114 * b < 140
+    }
+
+    /** Scales a colour towards black (f < 1) or white (f > 1). */
+    fun shade(c: Int, f: Float): Int {
+        fun ch(v: Int) = (if (f <= 1f) v * f else v + (255 - v) * (f - 1f)).roundToInt().coerceIn(0, 255)
+        return (c and 0xFF000000.toInt()) or (ch((c shr 16) and 0xFF) shl 16) or (ch((c shr 8) and 0xFF) shl 8) or ch(c and 0xFF)
     }
 
     fun withAlpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).roundToInt().coerceIn(0, 255) shl 24)
@@ -143,6 +152,13 @@ class KnobView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Pal.DIM }
     private val arc = RectF()
+    /** Height of the control in dp (the knob grows with it). */
+    var heightDp = 56f
+    /** Optional printed scale: labels at the start, the middle and the end of the travel. */
+    var scaleLabels: Array<String>? = null
+    private var shaderKey = 0f
+    private var skirtShader: Shader? = null
+    private var capShader: Shader? = null
 
     fun setValue(v: Float) {
         value = v
@@ -152,45 +168,105 @@ class KnobView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, dp(56f).roundToInt())
+        setMeasuredDimension(w, dp(heightDp).roundToInt())
     }
 
     override fun onDraw(c: Canvas) {
-        val labelH = dp(13f)
-        val size = min(width.toFloat() - dp(6f), height - labelH - dp(4f))
+        val big = heightDp > 70f
+        val labelH = dp(if (big) 15f else 13f)
+        val topPad = dp(if (scaleLabels != null) 10f else 2f)
+        val size = min(width.toFloat() - dp(6f), height - labelH - topPad - dp(2f))
         val cx = width / 2f
-        val cy = dp(2f) + size / 2
-        val r = size / 2 - dp(3f)
-        arc.set(cx - r, cy - r, cx + r, cy + r)
+        val cy = topPad + size / 2
+        val r = size / 2 - dp(1f)
+        // Printed scale: small dots around the travel
+        paint.style = Paint.Style.FILL
+        paint.color = Pal.withAlpha(Pal.DIM, 0.7f)
+        val dots = if (big) 13 else 11
+        for (i in 0 until dots) {
+            val a = Math.toRadians(135.0 + 270.0 * i / (dots - 1))
+            val mid = i == (dots - 1) / 2 && bipolar
+            c.drawCircle(cx + (cos(a) * r).toFloat(), cy + (sin(a) * r).toFloat(), dp(if (mid) 1.5f else 0.9f), paint)
+        }
+        // Value arc
+        val ar = r - dp(3.5f)
+        arc.set(cx - ar, cy - ar, cx + ar, cy + ar)
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = dp(3.5f)
-        paint.color = Pal.LINE
+        paint.strokeWidth = dp(if (big) 3f else 2.5f)
+        paint.color = Pal.withAlpha(Pal.LINE, 0.8f)
         c.drawArc(arc, 135f, 270f, false, paint)
         paint.color = color
-        if (bipolar) {
-            val a = (norm - 0.5f) * 270f
-            c.drawArc(arc, 270f, a, false, paint)
-        } else {
-            c.drawArc(arc, 135f, norm * 270f, false, paint)
+        if (bipolar) c.drawArc(arc, 270f, (norm - 0.5f) * 270f, false, paint)
+        else c.drawArc(arc, 135f, norm * 270f, false, paint)
+        // The knob: a shadow, a skirt and a domed cap, lit from above
+        val kr = ar - dp(if (big) 6f else 4f)
+        if (kr <= 0f) return
+        if (shaderKey != kr + cx * 1000 + cy) {
+            shaderKey = kr + cx * 1000 + cy
+            skirtShader = LinearGradient(0f, cy - kr, 0f, cy + kr, KNOB_HI, KNOB_LO, Shader.TileMode.CLAMP)
+            capShader = RadialGradient(cx - kr * 0.25f, cy - kr * 0.35f, kr * 1.1f, CAP_HI, CAP_LO, Shader.TileMode.CLAMP)
         }
-        // Cap
         paint.style = Paint.Style.FILL
-        paint.color = Pal.PANEL2
-        c.drawCircle(cx, cy, r - dp(4.5f), paint)
-        val ang = Math.toRadians((135.0 + norm * 270.0))
+        paint.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.45f else 0.22f)
+        c.drawCircle(cx, cy + dp(1.5f), kr + dp(0.5f), paint)
+        paint.shader = skirtShader
+        c.drawCircle(cx, cy, kr, paint)
+        paint.shader = null
+        if (big) {
+            // knurled edge on the big wheel
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1f)
+            paint.color = Pal.withAlpha(0xFF000000.toInt(), 0.35f)
+            val rot = norm * 270.0
+            for (i in 0 until 48) {
+                val a = Math.toRadians(rot + i * 7.5)
+                val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+                c.drawLine(cx + ca * kr * 0.84f, cy + sa * kr * 0.84f, cx + ca * (kr - dp(0.5f)), cy + sa * (kr - dp(0.5f)), paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+        val capR = kr * (if (big) 0.74f else 0.78f)
+        paint.shader = capShader
+        c.drawCircle(cx, cy, capR, paint)
+        paint.shader = null
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(2f)
-        paint.color = Pal.TEXT
-        val ir = r - dp(5f)
-        c.drawLine(cx + (cos(ang) * ir * 0.35).toFloat(), cy + (sin(ang) * ir * 0.35).toFloat(),
-            cx + (cos(ang) * ir).toFloat(), cy + (sin(ang) * ir).toFloat(), paint)
-        text.textSize = dp(9f)
+        paint.strokeWidth = dp(0.8f)
+        paint.color = Pal.withAlpha(0xFF000000.toInt(), 0.4f)
+        c.drawCircle(cx, cy, capR, paint)
+        // Pointer: a white line from the cap out over the skirt
+        val ang = Math.toRadians(135.0 + norm * 270.0)
+        paint.strokeWidth = dp(if (big) 2.5f else 1.8f)
+        paint.color = if (dragging) color else 0xFFF4F6FA.toInt()
+        c.drawLine(cx + (cos(ang) * kr * 0.3).toFloat(), cy + (sin(ang) * kr * 0.3).toFloat(),
+            cx + (cos(ang) * (kr - dp(1.5f))).toFloat(), cy + (sin(ang) * (kr - dp(1.5f))).toFloat(), paint)
+        // Scale labels
+        scaleLabels?.let { sl ->
+            text.textSize = dp(8.5f)
+            text.color = Pal.DIM
+            text.typeface = Typeface.DEFAULT
+            if (sl.size >= 3) c.drawText(sl[1], cx, topPad - dp(2.5f), text)
+            text.textAlign = Paint.Align.RIGHT
+            c.drawText(sl[0], cx - r * 0.72f, cy + r * 0.72f + dp(10f), text)
+            text.textAlign = Paint.Align.LEFT
+            c.drawText(sl[sl.size - 1], cx + r * 0.72f, cy + r * 0.72f + dp(10f), text)
+            text.textAlign = Paint.Align.CENTER
+        }
+        text.textSize = dp(if (big) 10.5f else 9f)
+        text.typeface = if (big) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         text.color = if (dragging) Pal.TEXT else Pal.DIM
         val s = if (dragging) format(value) else label
         val tw = text.measureText(s)
         if (tw > width - dp(2f)) text.textSize = text.textSize * (width - dp(2f)) / tw
         c.drawText(s, cx, height - dp(3f), text)
+    }
+
+    companion object {
+        // Charcoal knobs with a light pointer read well on both the dark and the light desk.
+        private val KNOB_HI = 0xFF525B6B.toInt()
+        private val KNOB_LO = 0xFF181C23.toInt()
+        private val CAP_HI = 0xFF656F82.toInt()
+        private val CAP_LO = 0xFF262B34.toInt()
     }
 
     private var downX = 0f
@@ -266,33 +342,78 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
     private val top get() = dp(18f)
     private val bottom get() = height - dp(10f)
 
+    private var capShader: Shader? = null
+    private var capKey = 0
+
     override fun onDraw(c: Canvas) {
         val cx = width * 0.5f
         val y0 = top; val y1 = bottom
-        // Scale
-        t.textSize = dp(8f)
-        t.color = Pal.DIM
-        p.color = Pal.LINE
+        // Printed scale: ticks on both sides, figures on the left when there's room
+        val labels = width > dp(50f)
+        t.textSize = dp(7.5f)
+        t.textAlign = Paint.Align.RIGHT
         p.strokeWidth = dp(1f)
-        for (mark in floatArrayOf(6f, 0f, -6f, -12f, -24f, -40f)) {
+        for (mark in floatArrayOf(6f, 0f, -6f, -12f, -24f, -40f, -60f)) {
             val y = y1 - dbToNorm(mark) * (y1 - y0)
-            c.drawLine(cx - dp(10f), y, cx - dp(6f), y, p)
-            c.drawLine(cx + dp(6f), y, cx + dp(10f), y, p)
+            val zero = mark == 0f
+            p.color = if (zero) Pal.DIM else Pal.LINE
+            val len = dp(if (zero) 6f else 4f)
+            c.drawLine(cx - dp(7f) - len, y, cx - dp(7f), y, p)
+            c.drawLine(cx + dp(7f), y, cx + dp(7f) + len, y, p)
+            if (labels) {
+                t.color = if (zero) Pal.TEXT else Pal.DIM
+                t.typeface = if (zero) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                val s = when { mark <= -60f -> "∞"; mark > 0f -> "+6"; else -> "${(-mark).roundToInt()}" }
+                c.drawText(s, cx - dp(15f), y + dp(2.6f), t)
+            }
         }
-        // Slot
+        t.textAlign = Paint.Align.CENTER
+        t.typeface = Typeface.DEFAULT
+        // Slot: a dark recess with a lit lower lip
         p.color = Pal.SLOT
-        rect.set(cx - dp(2f), y0, cx + dp(2f), y1)
-        c.drawRoundRect(rect, dp(2f), dp(2f), p)
+        rect.set(cx - dp(2.5f), y0 - dp(2f), cx + dp(2.5f), y1 + dp(2f))
+        c.drawRoundRect(rect, dp(2.5f), dp(2.5f), p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp(0.8f)
+        p.color = Pal.withAlpha(if (Pal.dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt(), 0.08f)
+        c.drawRoundRect(rect, dp(2.5f), dp(2.5f), p)
+        p.style = Paint.Style.FILL
         val y = y1 - norm * (y1 - y0)
-        p.color = Pal.withAlpha(color, 0.7f)
-        rect.set(cx - dp(2f), y, cx + dp(2f), y1)
-        c.drawRoundRect(rect, dp(2f), dp(2f), p)
-        // Cap
-        p.color = if (dragging) Pal.ACCENT else Pal.CAP
-        rect.set(cx - dp(13f), y - dp(9f), cx + dp(13f), y + dp(9f))
+        // Cap: shadow, then a ridged body with the track colour across the middle
+        val hw = dp(14f); val hh = dp(10f)
+        p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.5f else 0.25f)
+        rect.set(cx - hw, y - hh + dp(2f), cx + hw, y + hh + dp(2.5f))
         c.drawRoundRect(rect, dp(3f), dp(3f), p)
-        p.color = Pal.SLOT
-        c.drawRect(cx - dp(11f), y - dp(1f), cx + dp(11f), y + dp(1f), p)
+        val key = (hh * 1000).toInt() + Pal.CAP
+        if (capShader == null || capKey != key) {
+            capKey = key
+            val base = Pal.CAP
+            capShader = LinearGradient(0f, -hh, 0f, hh,
+                intArrayOf(Pal.shade(base, 1.18f), Pal.shade(base, 0.92f), Pal.shade(base, 0.62f), Pal.shade(base, 0.9f), Pal.shade(base, 0.72f)),
+                floatArrayOf(0f, 0.42f, 0.5f, 0.58f, 1f), Shader.TileMode.CLAMP)
+        }
+        c.save()
+        c.translate(0f, y)
+        p.shader = capShader
+        rect.set(cx - hw, -hh, cx + hw, hh)
+        c.drawRoundRect(rect, dp(3f), dp(3f), p)
+        p.shader = null
+        // fine grip ridges
+        p.color = Pal.withAlpha(0xFF000000.toInt(), 0.18f)
+        for (k in intArrayOf(-2, -1, 1, 2)) {
+            val ry = k * dp(3.6f)
+            c.drawRect(cx - hw + dp(2f), ry - dp(0.5f), cx + hw - dp(2f), ry + dp(0.5f), p)
+        }
+        p.color = if (dragging) Pal.shade(color, 1.25f) else color
+        c.drawRect(cx - hw + dp(1.5f), -dp(1.2f), cx + hw - dp(1.5f), dp(1.2f), p)
+        if (dragging) {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = dp(1.5f)
+            p.color = Pal.ACCENT
+            c.drawRoundRect(rect, dp(3f), dp(3f), p)
+            p.style = Paint.Style.FILL
+        }
+        c.restore()
         // Value
         t.textSize = dp(10f)
         t.color = if (dragging) Pal.TEXT else Pal.DIM

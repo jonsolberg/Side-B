@@ -460,24 +460,27 @@ object Dialogs {
             values.indexOf(ch).coerceAtLeast(0)) { ch = values[it]; e.tunerInput = ch; a.prefs.edit().putInt("tunerInput", ch).apply() }
         a.note(box, a.getString(R.string.tuner_note))
         e.tunerInput = ch
-        val buf = FloatArray(2048 + AudioEngine.SR / 40 + 4)
-        var last: Float? = null
-        var misses = 0
+        view.hintTuneUp = a.getString(R.string.tuner_up)
+        view.hintTuneDown = a.getString(R.string.tuner_down)
+        view.hintInTune = a.getString(R.string.tuner_in)
+        view.hintListen = a.getString(R.string.tuner_listen)
+        val reading = se.jonsolberg.sideb.ui.TunerReading()
+        view.reading = reading
+        val pitch = se.jonsolberg.sideb.ui.Pitch()
+        val buf = FloatArray(4096)
         val tick = object : Runnable {
             override fun run() {
                 val ring = e.tunerRing
                 val w = e.tunerWrite
                 val len = buf.size
                 for (i in 0 until len) buf[i] = ring[(w - len + i + ring.size * 2) and (ring.size - 1)]
-                val hz = se.jonsolberg.sideb.ui.Pitch.detect(buf, AudioEngine.SR)
-                if (hz != null) {
-                    // light smoothing, but follow big jumps straight away
-                    val prev = last
-                    last = if (prev != null && kotlin.math.abs(hz / prev - 1f) < 0.03f) prev * 0.6f + hz * 0.4f else hz
-                    misses = 0
-                    view.hz = last
-                } else if (++misses > 8) { last = null; view.hz = null }
-                a.handler.postDelayed(this, 70)
+                val r = pitch.detect(buf, AudioEngine.SR)
+                view.level = r?.db ?: run {
+                    var s = 0.0; for (v in buf) s += v * v
+                    (20 * kotlin.math.log10(kotlin.math.sqrt(s / len) + 1e-9)).toFloat()
+                }
+                reading.feed(r)
+                a.handler.postDelayed(this, 50)
             }
         }
         a.handler.postDelayed(tick, 200)

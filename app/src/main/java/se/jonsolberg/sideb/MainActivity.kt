@@ -19,6 +19,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -45,6 +46,7 @@ import se.jonsolberg.sideb.ui.PillButton
 import se.jonsolberg.sideb.ui.StripCallbacks
 import se.jonsolberg.sideb.ui.TimelineView
 import se.jonsolberg.sideb.ui.TransportKey
+import se.jonsolberg.sideb.ui.dp
 import se.jonsolberg.sideb.ui.dpi
 import se.jonsolberg.sideb.ui.panelBackground
 import java.text.SimpleDateFormat
@@ -383,23 +385,43 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         content.setPadding(dpi(4f), 0, dpi(4f), dpi(6f))
         scroll.addView(content)
 
-        // Counter row
+        // Counter row: one panel with the tape counter, the varispeed wheel and the quick buttons
         val counter = LinearLayout(this)
         counter.gravity = Gravity.CENTER_VERTICAL
+        counter.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Pal.shade(Pal.PANEL, if (Pal.dark) 1.06f else 1f), Pal.shade(Pal.PANEL, if (Pal.dark) 0.92f else 0.97f))).apply {
+            cornerRadius = dp(8f); setStroke(dpi(1f), Pal.withAlpha(Pal.LINE, 0.7f))
+        }
+        counter.setPadding(dpi(6f), dpi(6f), dpi(6f), dpi(6f))
         val lcd = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = panelBackground(this@MainActivity, Pal.LCD, 6f)
-            setPadding(dpi(10f), dpi(4f), dpi(10f), dpi(4f))
+            gravity = Gravity.CENTER_VERTICAL
+            // a recessed display window: dark glass with a darker rim and a faint highlight
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Pal.shade(Pal.LCD, 0.7f), Pal.LCD, Pal.shade(Pal.LCD, 1.06f))).apply {
+                cornerRadius = dp(5f); setStroke(dpi(1.5f), 0xFF000000.toInt())
+            }
+            setPadding(dpi(10f), dpi(4f), dpi(10f), dpi(5f))
         }
-        timeText = TextView(this).apply { setTextColor(Pal.LCD_TEXT); typeface = Typeface.MONOSPACE; textSize = 24f; text = "00:00.000" }
-        val sub = LinearLayout(this)
-        barText = TextView(this).apply { setTextColor(Pal.withAlpha(Pal.LCD_TEXT, 0.75f)); typeface = Typeface.MONOSPACE; textSize = 12f }
-        stateText = TextView(this).apply { setTextColor(Pal.REC); typeface = Typeface.MONOSPACE; textSize = 12f; gravity = Gravity.END }
-        sub.addView(barText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        sub.addView(stateText)
-        lcd.addView(timeText); lcd.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        counter.addView(lcd)
-        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        val caption = LinearLayout(this)
+        fun lcdCaption(t: String) = TextView(this).apply {
+            text = t; setTextColor(Pal.withAlpha(Pal.LCD_TEXT, 0.45f)); textSize = 8f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.12f
+        }
+        caption.addView(lcdCaption(getString(R.string.lcd_time)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        stateText = TextView(this).apply { setTextColor(Pal.REC); typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 10f; gravity = Gravity.END }
+        caption.addView(stateText)
+        timeText = TextView(this).apply {
+            setTextColor(Pal.LCD_TEXT); typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); text = "00:00.000"
+            maxLines = 1
+            setShadowLayer(dp(6f), 0f, 0f, Pal.withAlpha(Pal.LCD_TEXT, 0.45f)) // a little glow, like a lit display
+            setAutoSizeTextTypeUniformWithConfiguration(16, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        barText = TextView(this).apply { setTextColor(Pal.withAlpha(Pal.LCD_TEXT, 0.75f)); typeface = Typeface.MONOSPACE; textSize = 12f; maxLines = 1 }
+        lcd.addView(caption, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        lcd.addView(timeText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(36f)))
+        lcd.addView(barText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        counter.addView(lcd, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         tempoBtn = PillButton(this, "120 BPM", Pal.ACCENT, 11f).apply { setOnClickListener { Dialogs.tempo(this@MainActivity) } }
         inputBtn = PillButton(this, "IN", Pal.BLUE, 11f).apply { setOnClickListener { Dialogs.settings(this@MainActivity) } }
         // Varispeed wheel: drag to change, double-tap for normal speed, tap for the dialog.
@@ -408,19 +430,17 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             1f, { v -> speedLabel(v) }, true, Pal.YELLOW) { v ->
             project?.let { it.speed = v; refreshSpeed(); saveSoon() }
         }
+        speedKnob.heightDp = 96f
+        speedKnob.scaleLabels = arrayOf("−12%", "0", "+12%")
         speedKnob.onTap = { Dialogs.varispeed(this@MainActivity) }
         speedKnob.contentDescription = getString(R.string.title_speed)
         val tunerBtn = PillButton(this, getString(R.string.b_tuner), Pal.PLAY, 11f).apply { setOnClickListener { Dialogs.tuner(this@MainActivity) } }
-        val sideRow1 = LinearLayout(this).apply { gravity = Gravity.END }
-        val sideRow2 = LinearLayout(this).apply { gravity = Gravity.END }
-        sideRow1.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
-        sideRow2.addView(tunerBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
-        sideRow2.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(32f)))
-        side.addView(sideRow1)
-        side.addView(sideRow2)
-        counter.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        counter.addView(speedKnob, LinearLayout.LayoutParams(dpi(58f), ViewGroup.LayoutParams.WRAP_CONTENT))
-        counter.addView(side)
+        val pillH = dpi(30f)
+        side.addView(tempoBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pillH))
+        side.addView(tunerBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pillH))
+        side.addView(inputBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, pillH))
+        counter.addView(speedKnob, LinearLayout.LayoutParams(dpi(100f), ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dpi(4f); rightMargin = dpi(2f) })
+        counter.addView(side, LinearLayout.LayoutParams(dpi(104f), ViewGroup.LayoutParams.MATCH_PARENT))
         content.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dpi(6f)
         })

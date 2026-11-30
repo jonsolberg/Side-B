@@ -201,6 +201,7 @@
     <string name="lang_auto">Automatic (follows the phone)</string>
     <string name="k_comp">COMP</string>
     <string name="b_limit">LIMIT</string>
+    <string name="lcd_time">TIME</string>
     <string name="b_tuner">TUNER</string>
     <string name="b_mark">MARK</string>
     <string name="menu_tuner">Tuner</string>
@@ -212,6 +213,10 @@
     <string name="reset">Reset</string>
     <string name="speed_note">Varispeed, like the pitch control on a tape portastudio: the whole tape plays faster or slower and higher or lower. Record a part slowed down and it comes back up to speed at normal playback. Exports and bounces are always made at normal speed.</string>
     <string name="title_speed">Varispeed</string>
+    <string name="tuner_up">Tune up</string>
+    <string name="tuner_down">Tune down</string>
+    <string name="tuner_in">In tune</string>
+    <string name="tuner_listen">Play a string</string>
     <string name="title_tuner">Tuner</string>
     <string name="tuner_note">Play one string at a time. Pick the input your instrument comes in on. Tuned to A = 440 Hz.</string>
     <string name="marker_n">Marker %1$d</string>

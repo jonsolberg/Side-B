@@ -213,7 +213,7 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
     private val dlyRet = knob(ctx, ctx.getString(R.string.k_dly_return), Fmt.nLin, 0.7f, Fmt::pct) { v -> p?.fx?.delayReturn = v; onChanged() }
     private val dlyFb = knob(ctx, ctx.getString(R.string.k_feedback), Fmt.nLin, 0.35f, Fmt::pct) { v -> p?.fx?.delayFeedback = v; onChanged() }
     private val syncBtn = PillButton(ctx, "1/8", Pal.ACCENT, 10f)
-    val fader = FaderView(ctx, Pal.TEXT) { v -> p?.masterDb = v; onChanged() }
+    val fader = FaderView(ctx, Pal.REC) { v -> p?.masterDb = v; onChanged() }
     private val limit = PillButton(ctx, ctx.getString(R.string.b_limit), Pal.ACCENT, 9f)
     val meter = MeterView(ctx, 2)
 
