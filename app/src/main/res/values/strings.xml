@@ -184,7 +184,7 @@
     <string name="msg_exported">Exported</string>
 
     <!-- About -->
-    <string name="about_text">Version %1$s\n\nA four-track portastudio and sonic sketch pad for musicians on the go. Record ideas from your pedalboard over USB-C or with the phone\'s microphone, overdub, punch in, mix with EQ, reverb and delay, bounce and export.</string>
+    <string name="about_text">Version %1$s\n\nAn eight-track portastudio and sonic sketch pad for musicians on the go. Record ideas from your pedalboard over USB-C or with the phone\'s microphone, overdub, punch in, mix with EQ, reverb and delay, bounce and export.</string>
     <string name="github">Source code on GitHub</string>
     <string name="support_me">❤️ Support me</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B is free software under the GNU General Public License, version 3 or later, and comes with no warranty.</string>

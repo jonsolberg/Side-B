@@ -139,7 +139,7 @@
     <string name="msg_pick_sources">Välj minst ett spår att mixa ner.</string>
     <string name="msg_exported">Exporterat</string>
 
-    <string name="about_text">Version %1$s\n\nEn fyrkanals portastudio och skissblock för musiker på språng. Spela in idéer från pedalbordet via USB-C eller med telefonens mikrofon, pålägg, punch-in, mixa med EQ, reverb och delay, mixa ner och exportera.</string>
+    <string name="about_text">Version %1$s\n\nEn åttakanals portastudio och skissblock för musiker på språng. Spela in idéer från pedalbordet via USB-C eller med telefonens mikrofon, pålägg, punch-in, mixa med EQ, reverb och delay, mixa ner och exportera.</string>
     <string name="github">Källkod på GitHub</string>
     <string name="support_me">❤️ Stöd mig</string>
     <string name="license_text">Copyright © 2026 Jon Solberg. Side B är fri programvara under GNU General Public License, version 3 eller senare, och levereras utan garanti.</string>

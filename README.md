@@ -1,6 +1,6 @@
 # Side B (Android)
 
-An Android portastudio and sonic sketch pad for musicians on the go. Four tracks, a little mixing desk
+An Android portastudio and sonic sketch pad for musicians on the go. Eight tracks, a little mixing desk
 with EQ, reverb and delay, and the tape-machine workflow you know: arm, count in, record, overdub,
 punch in, bounce and mix down. Record from your pedalboard or audio interface over USB-C (OTG adapter),
 or with the phone's microphone when you want to sing an idea.
@@ -8,7 +8,7 @@ or with the phone's microphone when you want to sing an idea.
 Everything runs on the phone – no accounts, no network, no ads.
 
 <p align="center">
-  <img src="docs/screenshot-main.png" width="200" alt="The tape with four tracks, locators and the transport">
+  <img src="docs/screenshot-main.png" width="200" alt="The tape with eight tracks, locators and the transport">
   <img src="docs/screenshot-eq.png" width="200" alt="The mixer on the EQ page, playing">
   <img src="docs/screenshot-fx.png" width="200" alt="Reverb and delay settings">
   <br>
@@ -19,7 +19,7 @@ Everything runs on the phone – no accounts, no network, no ads.
 
 ## Features
 
-- **Four tracks**, 48 kHz / 32-bit float, up to 30 minutes per track, stored on disk (not in memory), with
+- **Eight tracks**, 48 kHz / 32-bit float, up to 30 minutes per track, stored on disk (not in memory), with
   **virtual takes** – keep several versions of each track and pick the best
 - **Inputs:** USB audio class devices (pedalboards such as the HX Stomp, interfaces) through a USB-C OTG
   adapter, or the phone microphone. Each track picks its input channel (1, 2, … or 1+2 summed) and has its own
@@ -31,7 +31,8 @@ Everything runs on the phone – no accounts, no network, no ads.
   latency compensation (automatic or measured), and recording on with the screen off
 - **Varispeed** ±12 % on a wheel by the counter, like the pitch control on a cassette portastudio
 - **Mixer:** per track fader, pan, 3-band EQ with sweepable mid, one-knob compressor, low cut, reverb and delay
-  sends, mute, solo, meters; master fader with limiter
+  sends, mute, solo, meters – four strips at a time, flip between 1–4 and 5–8; master (always on screen) with
+  fader, balance, mono check and limiter
 - **Automation** of fader, pan and mute (read / touch-write), drawn on the tape
 - **Cue mix** with a CUE level per track – on the phone, or on outputs 3–4 of a four-output USB interface
 - **Effects:** a Freeverb-style reverb and a tape-style stereo delay (free or synced, ping-pong)
