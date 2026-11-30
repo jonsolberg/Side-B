@@ -515,7 +515,56 @@ class MeterView(ctx: Context, private val bars: Int = 1) : View(ctx) {
     }
 }
 
-/** Flat toggle/push button drawn to match the desk. */
+/**
+ * Draws a hardware-style key: a soft shadow, a body lit from above with a highlight along the top
+ * edge, and a pressed state that sinks the key and darkens it.
+ */
+class KeyPainter(private val view: View) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    private var shader: Shader? = null
+    private var key = 0L
+
+    fun draw(c: Canvas, r: RectF, radius: Float, base: Int, pressed: Boolean) {
+        val d = view.context.resources.displayMetrics.density
+        // shadow (gone when pressed: the key sits down on the panel)
+        if (!pressed) {
+            p.shader = null
+            p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.45f else 0.16f)
+            box.set(r.left, r.top + 1.5f * d, r.right, r.bottom + 1.5f * d)
+            c.drawRoundRect(box, radius, radius, p)
+        }
+        val sink = if (pressed) 1f * d else 0f
+        box.set(r.left, r.top + sink, r.right, r.bottom + sink)
+        val hi = if (pressed) Pal.shade(base, 0.9f) else Pal.shade(base, if (Pal.dark) 1.18f else 1.04f)
+        val lo = if (pressed) Pal.shade(base, 0.82f) else Pal.shade(base, if (Pal.dark) 0.82f else 0.93f)
+        val k = (box.top.toLong() shl 48) xor (box.bottom.toLong() shl 32) xor (hi.toLong() shl 16) xor lo.toLong()
+        if (shader == null || k != key) {
+            key = k
+            shader = LinearGradient(0f, box.top, 0f, box.bottom, hi, lo, Shader.TileMode.CLAMP)
+        }
+        p.shader = shader
+        c.drawRoundRect(box, radius, radius, p)
+        p.shader = null
+        // a thin highlight on the top edge and a darker rim
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1f * d
+        p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.5f else 0.12f)
+        c.drawRoundRect(box, radius, radius, p)
+        if (!pressed) {
+            p.color = Pal.withAlpha(0xFFFFFFFF.toInt(), if (Pal.dark) 0.10f else 0.7f)
+            val inset = 0.5f * d
+            c.save()
+            c.clipRect(box.left, box.top, box.right, box.top + radius)
+            box.inset(inset, inset)
+            c.drawRoundRect(box, radius - inset, radius - inset, p)
+            c.restore()
+        }
+        p.style = Paint.Style.FILL
+    }
+}
+
+/** Toggle/push button drawn as a shaded key to match the desk. */
 @SuppressLint("ViewConstructor")
 class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, private val sizeSp: Float = 11f) : View(ctx) {
     var checked = false
@@ -526,6 +575,7 @@ class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
     private val r = RectF()
+    private val keys = KeyPainter(this)
 
     init {
         isClickable = true
@@ -545,13 +595,8 @@ class PillButton(ctx: Context, var text: String, var onColor: Int = Pal.ACCENT, 
         val inset = dp(2f)
         r.set(inset, inset, width - inset, height - inset)
         val lit = checked && (!blink || (SystemClock.uptimeMillis() / 350) % 2 == 0L)
-        p.style = Paint.Style.FILL
-        p.color = when {
-            lit -> onColor
-            isPressed -> Pal.LINE
-            else -> Pal.PANEL2
-        }
-        c.drawRoundRect(r, dp(6f), dp(6f), p)
+        keys.draw(c, r, dp(6f), if (lit) onColor else Pal.PANEL2, isPressed)
+        if (isPressed) c.translate(0f, dp(1f))
         t.textSize = dp(sizeSp)
         val maxW = width - dp(8f)
         val tw = t.measureText(text)
@@ -577,6 +622,7 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
     private val path = Path()
+    private val keys = KeyPainter(this)
 
     init { isClickable = true; isFocusable = true; isHapticFeedbackEnabled = true }
 
@@ -587,8 +633,8 @@ class TransportKey(ctx: Context, private val kind: Kind) : View(ctx) {
         r.set(inset, inset, width - inset, height - inset)
         val on = lit && (!blink || (SystemClock.uptimeMillis() / 300) % 2 == 0L)
         p.style = Paint.Style.FILL
-        p.color = if (isPressed) Pal.LINE else Pal.PANEL2
-        c.drawRoundRect(r, dp(8f), dp(8f), p)
+        keys.draw(c, r, dp(8f), Pal.PANEL2, isPressed)
+        if (isPressed) c.translate(0f, dp(1f))
         val litColor = when (kind) { Kind.REC -> Pal.REC; Kind.PLAY -> Pal.PLAY; else -> Pal.ACCENT }
         if (on) {
             p.color = litColor
