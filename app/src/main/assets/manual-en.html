@@ -77,7 +77,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <h2 id="inputs">3. Inputs, levels and the tuner</h2>
 <h3>Pedalboards and interfaces</h3>
 <p>Side B works with USB audio class devices – most audio interfaces and modellers with a USB port, like the Line 6 HX Stomp. Connect them with a USB-C OTG adapter (or a USB-C cable for devices with USB-C). Most phones need no driver.</p>
-<p>In <em>Settings → Input</em>: <b>Automatic</b> uses USB audio whenever it's connected, otherwise the phone; <b>Phone microphone</b> always uses the built-in mic; <b>USB audio</b> uses the USB device and falls back to the phone if it isn't there.</p>
+<p>In <em>Settings → Audio in and out</em> (or the input button by the counter): <b>Automatic</b> uses USB audio whenever it's connected, otherwise the phone; <b>Phone microphone</b> always uses the built-in mic; <b>USB audio</b> uses the USB device and falls back to the phone if it isn't there.</p>
 <p>The input opens when a track is armed (or the tuner is open). If the device has more than two channels, Side B asks Android for all of them (up to eight).</p>
 <h3>Input channel and level per track</h3>
 <p>The <span class="k">IN 1</span> button at the top of each strip picks what that track records: input 1, input 2, … or <span class="k">IN 1+2</span>, a mono sum of the first two. Arm two tracks with different inputs to record two sources at once.</p>
@@ -85,7 +85,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <h3>Monitoring</h3>
 <p><span class="k">MON</span> lets you hear the input through the phone while the track is armed. Leave it off if you already hear yourself through your amp or the device's own outputs. With the phone microphone, use headphones.</p>
 <h3>Tuner</h3>
-<p>Tap <span class="k">TUNER</span> by the counter (or <em>⋮ → Tuner</em>). Play one string at a time; the note, the frequency and how many cents you are off are shown, and the needle turns green when you're in tune (A = 440 Hz). Pick the input your instrument comes in on. The reading is steadied, so it doesn't jump around, and it stays for a moment as the string dies away.</p>
+<p>Tap <span class="k">TUNER</span> by the counter. Play one string at a time; the note, the frequency and how many cents you are off are shown, and the needle turns green when you're in tune (A = 440 Hz). Pick the input your instrument comes in on. The reading is steadied, so it doesn't jump around, and it stays for a moment as the string dies away.</p>
 
 <h2 id="record">4. Recording and overdubbing</h2>
 <ul>
@@ -127,7 +127,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <p>The master strip has <b>FX…</b>, the reverb and delay returns, the delay feedback and sync, the master fader with a stereo meter, <b>LIMIT</b> – a limiter that keeps the mix from clipping and lets it be louder – and <b>CLIP</b> to clear the red clip lights.</p>
 
 <h2 id="fx">8. Reverb and delay</h2>
-<p>One reverb and one delay are shared by all tracks: each track sends with its REVERB and DELAY knobs, and the returns on the master decide how loud the effects are. Open <em>⋮ → Reverb &amp; delay</em> or <b>FX…</b>.</p>
+<p>One reverb and one delay are shared by all tracks: each track sends with its REVERB and DELAY knobs, and the returns on the master decide how loud the effects are. Open <b>FX…</b> on the master.</p>
 <ul>
 <li><b>Reverb:</b> size, tone and return level.</li>
 <li><b>Delay:</b> time in milliseconds or synced to the tempo (1/4, dotted 1/8, 1/8, 1/8 triplet, 1/16, 1/2), feedback, tone, ping-pong and return level.</li>
@@ -146,7 +146,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <p>The cue mix is what you hear while recording – often a different balance from the final mix: more click and bass, less of yourself, or the other way round.</p>
 <ul>
 <li>Each strip's <b>CUE</b> knob (MIX page) sets the track's level in the cue mix compared with the main mix: 100% is the same, less is quieter, more is louder.</li>
-<li>In <em>Settings → Cue mix</em> choose whether you hear the main mix or the cue mix. With a USB interface that has four outputs, you can send the main mix to outputs 1–2 (speakers) and the cue mix to outputs 3–4 (headphones).</li>
+<li>In <em>Settings → Audio in and out → Cue mix</em> choose whether you hear the main mix or the cue mix. With a USB interface that has four outputs, you can send the main mix to outputs 1–2 (speakers) and the cue mix to outputs 3–4 (headphones).</li>
 <li>Exports always use the main mix.</li>
 </ul>
 
@@ -197,12 +197,12 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 
 <h2 id="settings">17. Settings</h2>
 <ul>
-<li><b>Appearance</b> and <b>language</b>: automatic (follows the phone), or your choice.</li>
-<li><b>Input</b> and <b>latency</b>: sections 3 and 6.</li>
-<li><b>Cue mix</b>: section 10. <b>Foot switch and MIDI</b>: section 14.</li>
-<li><b>Return to where playback started when you stop</b> – handy for several takes of the same part.</li>
-<li><b>Keep the screen on</b>: always while Side B is open, only while the tape runs, or never.</li>
-<li><b>Count-in</b>: off, one or two bars. <b>Metronome</b>: off, while recording or always, and its volume. The click never goes into recordings or exports.</li>
+<li>⋮ → <em>Settings</em> is sorted into sections:</li>
+<li><b>Audio in and out</b> (also the input button by the counter): the input, latency (sections 3 and 6) and the cue mix (section 10).</li>
+<li><b>Foot switch and MIDI</b>: section 14.</li>
+<li><b>Metronome and count-in</b>: count-in off, one or two bars; metronome off, while recording or always, and its volume. The click never goes into recordings or exports.</li>
+<li><b>Transport and screen</b>: <b>return to where playback started when you stop</b> – handy for several takes of the same part – and <b>keep the screen on</b>: always while Side B is open, only while the tape runs, or never.</li>
+<li><b>Appearance and language</b>: automatic (follows the phone), or your choice.</li>
 <li><b>Tempo and metre</b> (the tempo button): 30–300 BPM, 1–12 beats per bar, or tap the tempo.</li>
 </ul>
 

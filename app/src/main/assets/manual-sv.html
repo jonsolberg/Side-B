@@ -77,7 +77,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <h2 id="inputs">3. Ingångar, nivåer och stämapparat</h2>
 <h3>Pedalbord och ljudkort</h3>
 <p>Side B fungerar med USB-ljudenheter av standardklass – de flesta ljudkort och modellers med USB-port, som Line 6 HX Stomp. Anslut med en USB-C OTG-adapter (eller en USB-C-kabel om enheten har USB-C). De flesta telefoner behöver ingen drivrutin.</p>
-<p>I <em>Inställningar → Ingång</em>: <b>Automatiskt</b> använder USB-ljud när det är anslutet, annars telefonen; <b>Telefonens mikrofon</b> använder alltid den inbyggda mikrofonen; <b>USB-ljudkort</b> använder USB-enheten och faller tillbaka på telefonen om den saknas.</p>
+<p>I <em>Inställningar → Ljud in och ut</em> (eller ingångsknappen vid räkneverket): <b>Automatiskt</b> använder USB-ljud när det är anslutet, annars telefonen; <b>Telefonens mikrofon</b> använder alltid den inbyggda mikrofonen; <b>USB-ljudkort</b> använder USB-enheten och faller tillbaka på telefonen om den saknas.</p>
 <p>Ingången öppnas när ett spår är redo (eller stämapparaten är öppen). Har enheten fler än två kanaler ber Side B Android om alla (upp till åtta).</p>
 <h3>Ingångskanal och nivå per spår</h3>
 <p>Knappen <span class="k">IN 1</span> överst på varje kanal väljer vad spåret spelar in: ingång 1, ingång 2, … eller <span class="k">IN 1+2</span>, en monosumma av de två första. Gör två spår med olika ingångar redo för att spela in två källor samtidigt.</p>
@@ -85,7 +85,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <h3>Medhörning</h3>
 <p><span class="k">MON</span> låter dig höra ingången i telefonen när spåret är redo. Låt den vara av om du redan hör dig själv genom förstärkaren eller enhetens egna utgångar. Med telefonens mikrofon ska du använda hörlurar.</p>
 <h3>Stämapparat</h3>
-<p>Tryck på <span class="k">STÄMMA</span> vid räkneverket (eller <em>⋮ → Stämapparat</em>). Spela en sträng i taget; tonen, frekvensen och hur många cent du ligger fel visas, och nålen blir grön när det stämmer (A = 440 Hz). Välj ingången som instrumentet kommer in på. Visningen är stabiliserad så att den inte hoppar, och den ligger kvar en stund medan strängen klingar ut.</p>
+<p>Tryck på <span class="k">STÄMMA</span> vid räkneverket. Spela en sträng i taget; tonen, frekvensen och hur många cent du ligger fel visas, och nålen blir grön när det stämmer (A = 440 Hz). Välj ingången som instrumentet kommer in på. Visningen är stabiliserad så att den inte hoppar, och den ligger kvar en stund medan strängen klingar ut.</p>
 
 <h2 id="record">4. Inspelning och pålägg</h2>
 <ul>
@@ -127,7 +127,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <p>Masterkanalen har <b>FX…</b>, reverb- och delayreturerna, delayns återkoppling och synk, masterfadern med stereomätare, <b>LIMIT</b> – en limiter som hindrar mixen från att klippa och låter den låta starkare – och <b>CLIP</b> för att släcka de röda klipplamporna.</p>
 
 <h2 id="fx">8. Reverb och delay</h2>
-<p>Ett reverb och ett delay delas av alla spår: varje spår skickar med sina REVERB- och DELAY-rattar, och returerna på mastern avgör hur starka effekterna är. Öppna <em>⋮ → Reverb &amp; delay</em> eller <b>FX…</b>.</p>
+<p>Ett reverb och ett delay delas av alla spår: varje spår skickar med sina REVERB- och DELAY-rattar, och returerna på mastern avgör hur starka effekterna är. Öppna <b>FX…</b> på mastern.</p>
 <ul>
 <li><b>Reverb:</b> storlek, ton och nivå.</li>
 <li><b>Delay:</b> tid i millisekunder eller synkad till tempot (1/4, punkterad 1/8, 1/8, 1/8-triol, 1/16, 1/2), återkoppling, ton, ping-pong och nivå.</li>
@@ -146,7 +146,7 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 <p>Lyssningsmixen är det du hör när du spelar in – ofta en annan balans än slutmixen: mer klick och bas, mindre av dig själv, eller tvärtom.</p>
 <ul>
 <li><b>CUE</b>-ratten på varje kanal (MIX-sidan) ställer spårets nivå i lyssningsmixen jämfört med huvudmixen: 100 % är samma, mindre är svagare, mer är starkare.</li>
-<li>Under <em>Inställningar → Lyssningsmix</em> väljer du om du hör huvudmixen eller lyssningsmixen. Med ett USB-ljudkort med fyra utgångar kan huvudmixen gå till utgång 1–2 (högtalare) och lyssningsmixen till 3–4 (hörlurar).</li>
+<li>Under <em>Inställningar → Ljud in och ut → Lyssningsmix</em> väljer du om du hör huvudmixen eller lyssningsmixen. Med ett USB-ljudkort med fyra utgångar kan huvudmixen gå till utgång 1–2 (högtalare) och lyssningsmixen till 3–4 (hörlurar).</li>
 <li>Exporter använder alltid huvudmixen.</li>
 </ul>
 
@@ -197,12 +197,12 @@ td:first-child{white-space:nowrap;font-weight:bold;padding-right:12px}
 
 <h2 id="settings">17. Inställningar</h2>
 <ul>
-<li><b>Utseende</b> och <b>språk</b>: automatiskt (som telefonen) eller valfritt.</li>
-<li><b>Ingång</b> och <b>latens</b>: avsnitt 3 och 6.</li>
-<li><b>Lyssningsmix</b>: avsnitt 10. <b>Fotpedal och MIDI</b>: avsnitt 14.</li>
-<li><b>Gå tillbaka dit uppspelningen startade när du stoppar</b> – praktiskt för flera försök på samma ställe.</li>
-<li><b>Håll skärmen tänd</b>: alltid när Side B är öppen, bara när bandet går, eller aldrig.</li>
-<li><b>Inräkning</b>: av, en eller två takter. <b>Metronom</b>: av, vid inspelning eller alltid, och dess volym. Klicket hamnar aldrig i inspelningar eller exporter.</li>
+<li>⋮ → <em>Inställningar</em> är uppdelat i avsnitt:</li>
+<li><b>Ljud in och ut</b> (även ingångsknappen vid räkneverket): ingången, latensen (avsnitt 3 och 6) och lyssningsmixen (avsnitt 10).</li>
+<li><b>Fotpedal och MIDI</b>: avsnitt 14.</li>
+<li><b>Metronom och inräkning</b>: inräkning av, en eller två takter; metronom av, vid inspelning eller alltid, och dess volym. Klicket hamnar aldrig i inspelningar eller exporter.</li>
+<li><b>Transport och skärm</b>: <b>gå tillbaka dit uppspelningen startade när du stoppar</b> – praktiskt för flera försök på samma ställe – och <b>håll skärmen tänd</b>: alltid när Side B är öppen, bara när bandet går, eller aldrig.</li>
+<li><b>Utseende och språk</b>: automatiskt (som telefonen) eller valfritt.</li>
 <li><b>Tempo och taktart</b> (tempoknappen): 30–300 BPM, 1–12 slag per takt, eller knacka tempot.</li>
 </ul>
 
