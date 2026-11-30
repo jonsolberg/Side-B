@@ -131,7 +131,7 @@ class Mixer(private val sr: Int) {
             fxL.fill(0f, 0, n); fxR.fill(0f, 0, n)
             reverb.process(revIn, fxL, fxR, n, f.reverbSize, f.reverbTone, f.reverbReturn)
             val sync = f.delaySync.coerceIn(0, DelaySync.beats.size - 1)
-            val timeMs = if (sync == 0) f.delayMs else (60000f / p.bpm * DelaySync.beats[sync])
+            val timeMs = if (sync == 0) f.delayMs else (60000f / p.bpm * p.beatUnit / 4f * DelaySync.beats[sync])
             delay.process(dlyIn, fxL, fxR, n, timeMs, f.delayFeedback, f.delayTone, f.delayPingPong, f.delayReturn)
             for (i in 0 until n) { outL[i] += fxL[i]; outR[i] += fxR[i] }
             if (cueL != null && cueR != null) for (i in 0 until n) { cueL[i] += fxL[i]; cueR[i] += fxR[i] }

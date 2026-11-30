@@ -55,6 +55,9 @@ fun knob(
     fmt: (Float) -> String, bipolar: Boolean = false, color: Int = Pal.ACCENT, onChange: (Float) -> Unit
 ) = KnobView(ctx, label, n.first, n.second, def, fmt, bipolar, color, onChange)
 
+/** Height of the name row at the top of every strip (the master's title too), so the strips line up. */
+const val STRIP_HEAD_DP = 30f
+
 interface StripCallbacks {
     fun onTrackChanged()
     fun onTrackMenu(track: Int)
@@ -121,7 +124,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         name.isClickable = true
         name.contentDescription = ctx.getString(R.string.track_menu_hint)
         name.setOnClickListener { cb.onTrackMenu(index) }
-        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = ctx.dpi(2f) })
+        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(STRIP_HEAD_DP)).apply { bottomMargin = ctx.dpi(2f) })
 
         input.setOnClickListener { cb.onInputPick(index) }
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))
@@ -225,14 +228,14 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
     init {
         orientation = VERTICAL
         background = panelBackground(ctx, Pal.MASTER)
-        val pad = ctx.dpi(3f)
+        // same padding and row heights as the channel strips, so knobs, faders and buttons line up
+        val pad = ctx.dpi(2f)
         setPadding(pad, pad, pad, pad)
         val title = TextView(ctx).apply {
             text = ctx.getString(R.string.master)
             setTextColor(Pal.TEXT); typeface = Typeface.DEFAULT_BOLD; textSize = 11f; gravity = Gravity.CENTER
-            setPadding(0, ctx.dpi(4f), 0, ctx.dpi(4f))
         }
-        addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(title, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(STRIP_HEAD_DP)).apply { bottomMargin = ctx.dpi(2f) })
         val fx = PillButton(ctx, ctx.getString(R.string.b_fx), Pal.ACCENT, 10f)
         fx.setOnClickListener { onFx() }
         addView(fx, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))
@@ -249,7 +252,7 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         addView(spacer, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val faderRow = LinearLayout(ctx)
         faderRow.addView(fader, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        faderRow.addView(meter, LayoutParams(ctx.dpi(9f), LayoutParams.MATCH_PARENT).apply {
+        faderRow.addView(meter, LayoutParams(ctx.dpi(6f), LayoutParams.MATCH_PARENT).apply {
             topMargin = ctx.dpi(18f); bottomMargin = ctx.dpi(6f); rightMargin = ctx.dpi(2f)
         })
         addView(faderRow, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(170f)))
@@ -258,6 +261,8 @@ class MasterStrip(ctx: Context, onFx: () -> Unit, private val onChanged: () -> U
         val clip = PillButton(ctx, ctx.getString(R.string.b_clip_reset), Pal.REC, 9f)
         clip.setOnClickListener { meter.reset() }
         addView(clip, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(32f)))
+        // the channels' AUTO row
+        addView(View(ctx), LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(30f)))
     }
 
     private fun refreshSync() {

@@ -643,36 +643,106 @@ object Dialogs {
 
     // ---------------- tempo / effects / settings ----------------
 
+    /** A small toggle chip for dialogs, filled when selected. */
+    private class Chip(private val a: MainActivity, label: String) : TextView(a) {
+        var selected2 = false
+            set(v) { field = v; paint() }
+        init {
+            text = label; textSize = 14f; gravity = Gravity.CENTER; isSingleLine = true
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            isClickable = true
+            paint()
+        }
+        private fun paint() {
+            setTextColor(if (selected2) (if (Pal.isDark(Pal.ACCENT)) 0xFFFFFFFF.toInt() else Pal.INK) else Pal.TEXT)
+            val shape = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = a.dpi(8f).toFloat()
+                if (selected2) setColor(Pal.ACCENT) else { setColor(Pal.withAlpha(Pal.TEXT, 0.04f)); setStroke(a.dpi(1f), Pal.LINE) }
+            }
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Pal.withAlpha(Pal.TEXT, 0.2f)), shape, null)
+        }
+    }
+
+    /**
+     * Tempo and time signature: the BPM with −/+ and tap tempo, any time signature (1–32 over 2, 4, 8
+     * or 16), and the common ones one tap away.
+     */
     fun tempo(a: MainActivity) {
         val p = a.project ?: return
         val box = a.vbox()
-        val row = LinearLayout(a).apply { gravity = Gravity.CENTER }
-        val bpm = NumberPicker(a).apply { minValue = 30; maxValue = 300; value = p.bpm.roundToInt(); wrapSelectorWheel = false }
-        val bpb = NumberPicker(a).apply { minValue = 1; maxValue = 12; value = p.beatsPerBar; wrapSelectorWheel = false }
-        row.addView(bpm)
-        row.addView(TextView(a).apply { text = a.getString(R.string.bpm); setPadding(a.dpi(6f), 0, a.dpi(24f), 0) })
-        row.addView(bpb)
-        row.addView(TextView(a).apply { text = a.getString(R.string.beats_per_bar); setPadding(a.dpi(6f), 0, 0, 0) })
-        box.addView(row)
+        var bpm = p.bpm
+        var top = p.beatsPerBar
+        var unit = p.beatUnit
+
+        // BPM: − [ 120 ] +
+        val bpmRow = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
+        val bpmText = EditText(a).apply {
+            textSize = 34f; gravity = Gravity.CENTER; isSingleLine = true
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(Pal.TEXT); background = null
+            setSelectAllOnFocus(true)
+        }
+        fun showBpm() { val t = a.formatBpm(bpm); if (bpmText.text.toString() != t) bpmText.setText(t) }
+        fun setBpm(v: Float) { bpm = (Math.round(v * 10f) / 10f).coerceIn(30f, 300f); showBpm() }
+        bpmText.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) { e.toString().replace(',', '.').toFloatOrNull()?.let { if (it in 30f..300f) bpm = it } }
+            override fun beforeTextChanged(x: CharSequence?, st: Int, c: Int, af: Int) {}
+            override fun onTextChanged(x: CharSequence?, st: Int, b: Int, c: Int) {}
+        })
+        bpmRow.addView(a.dialogButton("−") { setBpm(Math.round(bpm) - 1f) }, LinearLayout.LayoutParams(a.dpi(56f), a.dpi(48f)))
+        bpmRow.addView(bpmText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bpmRow.addView(a.dialogButton("+") { setBpm(Math.round(bpm) + 1f) }, LinearLayout.LayoutParams(a.dpi(56f), a.dpi(48f)))
+        box.addView(bpmRow)
+        box.addView(TextView(a).apply { text = a.getString(R.string.bpm); gravity = Gravity.CENTER; setTextColor(Pal.DIM); textSize = 12f })
+        showBpm()
         val taps = ArrayList<Long>()
-        lateinit var tapRun: () -> Unit
-        val tap = a.dialogButton(a.getString(R.string.tap_tempo), true) { tapRun() }
-        tapRun = {
+        box.addView(a.dialogButton(a.getString(R.string.tap_tempo), true) {
             val now = SystemClock.uptimeMillis()
             if (taps.isNotEmpty() && now - taps.last() > 2000) taps.clear()
             taps.add(now)
-            if (taps.size > 5) taps.removeAt(0)
-            if (taps.size >= 2) {
-                val avg = (taps.last() - taps.first()).toDouble() / (taps.size - 1)
-                bpm.value = (60000.0 / avg).roundToInt().coerceIn(30, 300)
-            }
+            if (taps.size > 6) taps.removeAt(0)
+            if (taps.size >= 2) setBpm((60000.0 / ((taps.last() - taps.first()).toDouble() / (taps.size - 1))).toFloat())
+        }, a.buttonParams().apply { height = a.dpi(52f) })
+
+        // Time signature: − 7 + over 2 4 8 16
+        a.header(box, R.string.time_signature)
+        val sigRow = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
+        val topText = TextView(a).apply { textSize = 26f; gravity = Gravity.CENTER; setTextColor(Pal.TEXT); typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val units = intArrayOf(2, 4, 8, 16)
+        val unitChips = units.map { Chip(a, "/ $it") }
+        val presets = listOf(4 to 4, 3 to 4, 2 to 4, 6 to 8, 5 to 4, 7 to 8, 9 to 8, 12 to 8, 5 to 8, 7 to 4)
+        val presetChips = presets.map { (t, u) -> Chip(a, "$t/$u") }
+        fun showSig() {
+            topText.text = "$top"
+            unitChips.forEachIndexed { i, c -> c.selected2 = units[i] == unit }
+            presetChips.forEachIndexed { i, c -> c.selected2 = presets[i].first == top && presets[i].second == unit }
         }
-        box.addView(tap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(48f)))
+        sigRow.addView(a.dialogButton("−") { top = (top - 1).coerceAtLeast(1); showSig() }, LinearLayout.LayoutParams(a.dpi(48f), a.dpi(44f)))
+        sigRow.addView(topText, LinearLayout.LayoutParams(a.dpi(48f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        sigRow.addView(a.dialogButton("+") { top = (top + 1).coerceAtMost(32); showSig() }, LinearLayout.LayoutParams(a.dpi(48f), a.dpi(44f)))
+        sigRow.addView(View(a), LinearLayout.LayoutParams(a.dpi(10f), 1))
+        unitChips.forEachIndexed { i, c ->
+            c.setOnClickListener { unit = units[i]; showSig() }
+            sigRow.addView(c, LinearLayout.LayoutParams(0, a.dpi(44f), 1f).apply { setMargins(a.dpi(2f), 0, a.dpi(2f), 0) })
+        }
+        box.addView(sigRow)
+        a.note(box, a.getString(R.string.sig_presets))
+        for (r in presetChips.chunked(5)) {
+            val row = LinearLayout(a)
+            r.forEach { c ->
+                val i = presetChips.indexOf(c)
+                c.setOnClickListener { top = presets[i].first; unit = presets[i].second; showSig() }
+                row.addView(c, LinearLayout.LayoutParams(0, a.dpi(40f), 1f).apply { setMargins(a.dpi(2f), a.dpi(2f), a.dpi(2f), a.dpi(2f)) })
+            }
+            box.addView(row)
+        }
+        showSig()
         a.note(box, a.getString(R.string.tempo_note))
-        a.builder().setTitle(R.string.title_tempo).setView(box)
+        a.builder().setTitle(R.string.title_tempo).setView(a.scrolled(box))
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                p.bpm = bpm.value.toFloat(); p.beatsPerBar = bpb.value
-                a.refreshAll(); a.saveSoon()
+                p.bpm = bpm; p.beatsPerBar = top; p.beatUnit = unit
+                a.refreshAll(); a.timeline.invalidate(); a.saveSoon()
             }
             .setNegativeButton(android.R.string.cancel, null).show()
     }
@@ -728,23 +798,6 @@ object Dialogs {
     }
 
     private var calibDialog: AlertDialog? = null
-
-    /**
-     * Settings, sorted into sections. Each section is its own small page, so the INPUT button can open
-     * just the audio settings.
-     */
-    fun settings(a: MainActivity) {
-        val items = listOf(
-            R.string.sec_audio to ::audioSettings,
-            R.string.pedals_midi to ::pedalSettings,
-            R.string.sec_click to ::clickSettings,
-            R.string.sec_transport to ::transportSettings,
-            R.string.sec_look to ::lookSettings,
-        )
-        a.builder().setTitle(R.string.title_settings)
-            .setItems(items.map { a.getString(it.first) + "…" }.toTypedArray()) { _, which -> items[which].second(a) }
-            .setNegativeButton(R.string.close, null).show()
-    }
 
     /** Opens one settings section; [fill] builds its content and gets a way to close the page. */
     private fun section(a: MainActivity, title: Int, fill: (box: LinearLayout, close: () -> Unit) -> Unit) {

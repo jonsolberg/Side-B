@@ -85,6 +85,12 @@ class TimelineView(ctx: Context) : View(ctx) {
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (dragLoc != 0 || consumed) return true
+            if (e.x < labelW && e.y < rulerH) {
+                // the corner button: show the whole song
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                zoomToFit()
+                return true
+            }
             if (e.x < labelW && e.y > rulerH) {
                 val lane = ((e.y - rulerH) / laneH()).toInt().coerceIn(0, 3)
                 performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -150,7 +156,7 @@ class TimelineView(ctx: Context) : View(ctx) {
             downX = e.x; downY = e.y
             dragLoc = 0
             val pr = project
-            if (pr != null && e.y < rulerH + dp(6f)) {
+            if (pr != null && e.y < rulerH + dp(6f) && e.x >= labelW) {
                 val xi = xOf(pr.locIn); val xo = xOf(pr.locOut)
                 val di = abs(e.x - xi); val dO = abs(e.x - xo)
                 val grab = dp(22f)
@@ -440,6 +446,28 @@ class TimelineView(ctx: Context) : View(ctx) {
             p.style = Paint.Style.FILL
             c.drawPath(path, p)
         }
+
+        // Corner button over the lane buttons: show the whole song (|↔|)
+        p.style = Paint.Style.FILL
+        p.color = Pal.RULER
+        c.drawRect(0f, 0f, labelW, rh, p)
+        val icx = labelW / 2; val icy = rh / 2
+        val hw = dp(8f)
+        p.color = Pal.withAlpha(Pal.TEXT, 0.06f)
+        c.drawRoundRect(icx - hw - dp(3f), icy - dp(8f), icx + hw + dp(3f), icy + dp(8f), dp(4f), dp(4f), p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp(1.5f)
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = Pal.DIM
+        c.drawLine(icx - hw, icy - dp(5f), icx - hw, icy + dp(5f), p)
+        c.drawLine(icx + hw, icy - dp(5f), icx + hw, icy + dp(5f), p)
+        c.drawLine(icx - hw + dp(2.5f), icy, icx + hw - dp(2.5f), icy, p)
+        c.drawLine(icx - hw + dp(2.5f), icy, icx - hw + dp(5.5f), icy - dp(3f), p)
+        c.drawLine(icx - hw + dp(2.5f), icy, icx - hw + dp(5.5f), icy + dp(3f), p)
+        c.drawLine(icx + hw - dp(2.5f), icy, icx + hw - dp(5.5f), icy - dp(3f), p)
+        c.drawLine(icx + hw - dp(2.5f), icy, icx + hw - dp(5.5f), icy + dp(3f), p)
+        p.strokeCap = Paint.Cap.BUTT
+        p.style = Paint.Style.FILL
     }
 
     private fun drawFlag(c: Canvas, x: Float, color: Int, isIn: Boolean) {

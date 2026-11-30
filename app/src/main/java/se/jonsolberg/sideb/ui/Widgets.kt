@@ -541,24 +541,20 @@ class KeyPainter(private val view: View) {
         p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.55f else 0.2f)
         box.set(r.left - 1f * d, r.top - 1f * d, r.right + 1f * d, r.bottom + 1f * d)
         c.drawRoundRect(box, radius + d, radius + d, p)
-        // glow around a lit cap
-        if (lit) {
-            p.color = Pal.withAlpha(base, if (Pal.dark) 0.35f else 0.25f)
-            box.set(r.left - 2.5f * d, r.top - 2.5f * d, r.right + 2.5f * d, r.bottom + 2.5f * d)
-            c.drawRoundRect(box, radius + 2.5f * d, radius + 2.5f * d, p)
-        }
         // the side of the cap, seen below the face
         val sink = sink(pressed)
         val faceBottom = r.bottom - travel + sink
         if (!pressed) {
-            p.color = Pal.shade(base, if (lit) 0.62f else 0.55f)
+            p.color = Pal.shade(base, 0.55f)
             box.set(r.left, r.top + travel, r.right, r.bottom)
             c.drawRoundRect(box, radius, radius, p)
         }
         // the face
         box.set(r.left, r.top + sink, r.right, faceBottom)
         val hi: Int; val lo: Int
-        if (lit) { hi = Pal.shade(base, 1.22f); lo = Pal.shade(base, if (pressed) 0.88f else 0.97f) }
+        // lit caps are shaded exactly like unlit ones, just in their colour
+        if (lit && pressed) { hi = Pal.shade(base, 0.86f); lo = Pal.shade(base, 0.92f) }
+        else if (lit) { hi = Pal.shade(base, 1.12f); lo = Pal.shade(base, 0.9f) }
         else if (pressed) { hi = Pal.shade(base, 0.86f); lo = Pal.shade(base, 0.92f) }
         else { hi = Pal.shade(base, if (Pal.dark) 1.28f else 1.06f); lo = Pal.shade(base, if (Pal.dark) 0.98f else 0.95f) }
         val k = (box.top.toLong() shl 48) xor (box.bottom.toLong() shl 32) xor (hi.toLong() shl 16) xor lo.toLong()
@@ -575,7 +571,7 @@ class KeyPainter(private val view: View) {
         p.strokeWidth = 1f * d
         p.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.55f else 0.18f)
         c.drawRoundRect(box, radius, radius, p)
-        p.color = Pal.withAlpha(0xFFFFFFFF.toInt(), if (lit) 0.45f else if (Pal.dark) 0.14f else 0.8f)
+        p.color = Pal.withAlpha(0xFFFFFFFF.toInt(), if (lit) 0.3f else if (Pal.dark) 0.14f else 0.8f)
         p.strokeWidth = 1.2f * d
         val inset = 0.9f * d
         c.drawLine(box.left + radius, box.top + inset, box.right - radius, box.top + inset, p)

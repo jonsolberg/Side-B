@@ -139,6 +139,8 @@ class Project private constructor(val dir: File) {
     var modified = System.currentTimeMillis()
     @Volatile var bpm = 120f
     @Volatile var beatsPerBar = 4
+    /** The bottom of the time signature: 2, 4, 8 or 16. The BPM counts this note. */
+    @Volatile var beatUnit = 4
     @Volatile var masterDb = 0f
     @Volatile var locIn = 0L
     @Volatile var locOut = AudioEngine.SR * 8L
@@ -159,6 +161,8 @@ class Project private constructor(val dir: File) {
     val lengthFrames: Int get() = tracks.maxOf { it.buffer.length }
     val beatFrames: Double get() = AudioEngine.SR * 60.0 / bpm
     val barFrames: Double get() = beatFrames * beatsPerBar
+    /** A quarter note, for MIDI clock and synced delays. */
+    val quarterFrames: Double get() = beatFrames * beatUnit / 4.0
     val isEmpty: Boolean get() = tracks.all { it.buffer.isEmpty() }
 
     fun sortMarkers() {
@@ -175,7 +179,7 @@ class Project private constructor(val dir: File) {
         put("format", 1)
         put("name", name); put("created", created); put("modified", modified)
         put("sampleRate", AudioEngine.SR)
-        put("bpm", bpm.toDouble()); put("beatsPerBar", beatsPerBar)
+        put("bpm", bpm.toDouble()); put("beatsPerBar", beatsPerBar); put("beatUnit", beatUnit)
         put("masterDb", masterDb.toDouble())
         put("locIn", locIn); put("locOut", locOut); put("loop", loop); put("punch", punch)
         put("clickMode", clickMode); put("clickLevel", clickLevel.toDouble()); put("countInBars", countInBars)
@@ -190,7 +194,8 @@ class Project private constructor(val dir: File) {
         created = o.optLong("created", created)
         modified = o.optLong("modified", modified)
         bpm = o.optDouble("bpm", 120.0).toFloat().coerceIn(30f, 300f)
-        beatsPerBar = o.optInt("beatsPerBar", 4).coerceIn(1, 12)
+        beatsPerBar = o.optInt("beatsPerBar", 4).coerceIn(1, 32)
+        beatUnit = o.optInt("beatUnit", 4).let { if (it in intArrayOf(1, 2, 4, 8, 16, 32)) it else 4 }
         masterDb = o.optDouble("masterDb", 0.0).toFloat()
         locIn = o.optLong("locIn", 0)
         locOut = o.optLong("locOut", AudioEngine.SR * 8L)

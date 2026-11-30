@@ -32,7 +32,7 @@
     <string name="state_punch_wait">REC READY</string>
     <string name="state_rec">● REC</string>
     <string name="state_play">▶ PLAY</string>
-    <string name="tempo_label">%1$s BPM · %2$d/4</string>
+    <string name="tempo_label">%1$s BPM · %2$d/%3$d</string>
     <string name="b_in">IN</string>
     <string name="b_out">OUT</string>
     <string name="b_loop">LOOP</string>
@@ -110,7 +110,9 @@
     <string name="bpm">BPM</string>
     <string name="beats_per_bar">beats / bar</string>
     <string name="tap_tempo">Tap tempo</string>
-    <string name="tempo_note">The tempo sets the bar grid, the metronome, the count-in and the synced delay times. It doesn\'t change recorded audio.</string>
+    <string name="time_signature">Time signature</string>
+    <string name="sig_presets">Common ones:</string>
+    <string name="tempo_note">The BPM counts the bottom note: in 6/8 or 7/8 the metronome clicks eighth notes. The tempo sets the bar grid, the metronome, the count-in, MIDI clock and the synced delay times. It doesn\'t change recorded audio.</string>
 
     <!-- Effects -->
     <string name="reverb">Reverb</string>

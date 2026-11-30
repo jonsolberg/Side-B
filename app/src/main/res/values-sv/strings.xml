@@ -78,7 +78,9 @@
 
     <string name="beats_per_bar">slag / takt</string>
     <string name="tap_tempo">Knacka tempo</string>
-    <string name="tempo_note">Tempot styr taktrutnätet, metronomen, inräkningen och synkade delaytider. Det ändrar inte inspelat ljud.</string>
+    <string name="time_signature">Taktart</string>
+    <string name="sig_presets">Vanliga:</string>
+    <string name="tempo_note">BPM räknar den undre noten: i 6/8 eller 7/8 klickar metronomen åttondelar. Tempot styr taktrutnätet, metronomen, inräkningen, MIDI-klockan och synkade delaytider. Det ändrar inte inspelat ljud.</string>
 
     <string name="fx_note">Varje spår skickar till reverb och delay med sina REVERB- och DELAY-rattar (MIX-sidan). Returerna sitter på masterkanalen.</string>
 

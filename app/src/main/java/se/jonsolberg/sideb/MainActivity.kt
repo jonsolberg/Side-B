@@ -81,6 +81,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     private lateinit var barText: TextView
     private lateinit var stateText: TextView
     private lateinit var tempoBtn: PillButton
+    private var moreButton: View? = null
     private lateinit var speedKnob: se.jonsolberg.sideb.ui.KnobView
     private lateinit var inputBtn: PillButton
     private lateinit var undoBtn: ImageButton
@@ -282,7 +283,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 "manual" -> openManual()
                 "speed" -> Dialogs.varispeed(this)
                 "tuner" -> Dialogs.tuner(this, demo = true)
-                "settings" -> Dialogs.settings(this)
+                "settings" -> moreButton?.let { showMenu(it) }
+                "tempo" -> Dialogs.tempo(this)
                 "audio" -> Dialogs.audioSettings(this)
                 "input" -> Dialogs.inputPick(this, 0)
                 "markers" -> Dialogs.markers(this)
@@ -380,6 +382,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         top.addView(undoBtn); top.addView(redoBtn)
         top.addView(iconButton(R.drawable.ic_export, R.string.export) { Dialogs.export(this) })
         val more = iconButton(R.drawable.ic_more, R.string.more) {}
+        moreButton = more
         more.setOnClickListener { showMenu(it) }
         top.addView(more)
         root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)))
@@ -602,15 +605,18 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     }
 
     /**
-     * The ⋮ menu, drawn like the dialogs. Only what isn't reachable elsewhere: projects open from the
-     * project name, bounce from a track's menu, markers from their flags, the manual from About, and
-     * tempo, tuner, input and FX from their buttons.
+     * The ⋮ menu, drawn like the dialogs: the settings sections straight away, then About. Everything
+     * else has its own place on screen (projects on the name, zoom on the tape, tempo, tuner, input and
+     * FX on their buttons, bounce in a track's menu, the manual in About).
      */
     private fun showMenu(anchor: View) {
         val items = listOf(
-            R.string.menu_zoom_fit to { timeline.zoomToFit() },
-            R.string.menu_settings to { Dialogs.settings(this) },
-            R.string.menu_about to { Dialogs.about(this) },
+            getString(R.string.sec_audio) + "…" to { Dialogs.audioSettings(this) },
+            getString(R.string.pedals_midi) + "…" to { Dialogs.pedalSettings(this) },
+            getString(R.string.sec_click) + "…" to { Dialogs.clickSettings(this) },
+            getString(R.string.sec_transport) + "…" to { Dialogs.transportSettings(this) },
+            getString(R.string.sec_look) + "…" to { Dialogs.lookSettings(this) },
+            getString(R.string.menu_about) to { Dialogs.about(this) },
         )
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -621,12 +627,12 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
                 setStroke(dpi(1f), Pal.withAlpha(Pal.LINE, 0.8f))
             }
         }
-        val pop = PopupWindow(box, dpi(230f), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        val pop = PopupWindow(box, dpi(260f), ViewGroup.LayoutParams.WRAP_CONTENT, true)
         pop.elevation = dp(10f)
         items.forEachIndexed { i, (label, run) ->
-            if (i == 1) box.addView(View(this).apply { setBackgroundColor(Pal.withAlpha(Pal.LINE, 0.6f)) },
+            if (i == items.size - 1) box.addView(View(this).apply { setBackgroundColor(Pal.withAlpha(Pal.LINE, 0.6f)) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { setMargins(0, dpi(4f), 0, dpi(4f)) })
-            box.addView(Dialogs.menuRow(this, getString(label)).apply { setOnClickListener { pop.dismiss(); run() } })
+            box.addView(Dialogs.menuRow(this, label).apply { setOnClickListener { pop.dismiss(); run() } })
         }
         pop.showAsDropDown(anchor, 0, -anchor.height / 2, Gravity.END)
     }
@@ -643,7 +649,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
             else -> getString(R.string.b_click_on)
         }
         clickBtn.requestLayout()
-        tempoBtn.text = getString(R.string.tempo_label, formatBpm(p.bpm), p.beatsPerBar)
+        tempoBtn.text = getString(R.string.tempo_label, formatBpm(p.bpm), p.beatsPerBar, p.beatUnit)
         tempoBtn.requestLayout()
         refreshSpeed()
         strips.forEach { it.refreshButtons() }

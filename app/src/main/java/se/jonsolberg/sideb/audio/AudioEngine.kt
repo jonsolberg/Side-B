@@ -251,11 +251,11 @@ class AudioEngine(private val ctx: Context) : InputSource {
     /** Song position + start/continue, sent when the tape reaches 0 or later (after any count-in). */
     private fun sendMidiStart(p: Project) {
         val m = midiOut ?: return
-        val sixteenths = floor(posD.coerceAtLeast(0.0) / (p.beatFrames / 4)).toInt().coerceIn(0, 16383)
+        val sixteenths = floor(posD.coerceAtLeast(0.0) / (p.quarterFrames / 4)).toInt().coerceIn(0, 16383)
         m.send(byteArrayOf(0xF2.toByte(), (sixteenths and 0x7F).toByte(), ((sixteenths shr 7) and 0x7F).toByte()))
         m.send(byteArrayOf((if (sixteenths == 0) 0xFA else 0xFB).toByte()))
         // first clock at the next 1/24 beat boundary
-        clockTick = floor(posD / (p.beatFrames / 24)).toLong() - (if (posD % (p.beatFrames / 24) == 0.0) 1 else 0)
+        clockTick = floor(posD / (p.quarterFrames / 24)).toLong() - (if (posD % (p.quarterFrames / 24) == 0.0) 1 else 0)
     }
 
     fun play() = post {
@@ -630,7 +630,7 @@ class AudioEngine(private val ctx: Context) : InputSource {
         // MIDI clock, time-stamped so it lines up with what comes out of the speaker
         val m = midiOut
         if (playing && sendClock && !clockPending && m != null && posD >= 0) {
-            val tickF = p.beatFrames / 24
+            val tickF = p.quarterFrames / 24
             for (i in 0 until n) {
                 val tk2 = floor((posD + i * rate) / tickF).toLong()
                 if (tk2 != clockTick) {
