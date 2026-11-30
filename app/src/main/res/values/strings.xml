@@ -45,6 +45,7 @@
     <string name="mixer_hint">Tap a track name for its menu · double-tap a control to reset it</string>
 
     <!-- Channel strips -->
+    <string name="k_trim">TRIM</string>
     <string name="k_pan">PAN</string>
     <string name="k_reverb">REVERB</string>
     <string name="k_delay">DELAY</string>

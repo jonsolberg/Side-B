@@ -39,6 +39,7 @@ object Fmt {
     // Normalization helpers for knobs
     val nLin = Pair({ v: Float -> v }, { n: Float -> n })
     val nPan = Pair({ v: Float -> (v + 1f) / 2f }, { n: Float -> (n * 2f - 1f).let { if (abs(it) < 0.03f) 0f else it } })
+    val nTrim = Pair({ v: Float -> (v + 24f) / 48f }, { n: Float -> (n * 48f - 24f).let { if (abs(it) < 0.5f) 0f else (it * 2).roundToInt() / 2f } })
     val nEq = Pair({ v: Float -> (v + 12f) / 24f }, { n: Float -> (n * 24f - 12f).let { if (abs(it) < 0.3f) 0f else it } })
     val nFreq = Pair({ v: Float -> (ln(v / 200f) / ln(25f)) }, { n: Float -> 200f * exp(n * ln(25f)) })
     val nDelayMs = Pair({ v: Float -> (ln(v / 20f) / ln(75f)) }, { n: Float -> 20f * exp(n * ln(75f)) })
@@ -67,6 +68,8 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     private val color = Pal.TRACK[index]
     val name = TextView(ctx)
     val input = PillButton(ctx, "IN 1", Pal.BLUE, 10f)
+    // Input trim, like the gain knob at the top of a desk channel: −24 … +24 dB, double-tap for 0
+    private val trim = knob(ctx, ctx.getString(R.string.k_trim), Fmt.nTrim, 0f, Fmt::db, true, color) { v -> t?.inputGainDb = v; cb.onTrackChanged() }
     private val pan = knob(ctx, ctx.getString(R.string.k_pan), Fmt.nPan, 0f, Fmt::pan, true, color) { v -> t?.pan = v; cb.onTrackChanged() }
     private val rev = knob(ctx, ctx.getString(R.string.k_reverb), Fmt.nLin, 0f, Fmt::pct, false, color) { v -> t?.reverbSend = v; cb.onTrackChanged() }
     private val cue = knob(ctx, ctx.getString(R.string.k_cue), Pair({ v: Float -> v / 1.5f }, { n: Float -> (n * 1.5f).let { if (kotlin.math.abs(it - 1f) < 0.04f) 1f else it } }),
@@ -124,7 +127,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
         addView(input, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(28f)))
 
         mixPage.orientation = VERTICAL
-        mixPage.addView(pan); mixPage.addView(rev); mixPage.addView(dly); mixPage.addView(cue)
+        mixPage.addView(trim); mixPage.addView(pan); mixPage.addView(rev); mixPage.addView(dly); mixPage.addView(cue)
         eqPage.orientation = VERTICAL
         eqPage.addView(hi); eqPage.addView(mid); eqPage.addView(freq); eqPage.addView(lo); eqPage.addView(comp)
         lowCut.setOnClickListener { val tr = t ?: return@setOnClickListener; tr.lowCut = !tr.lowCut; lowCut.checked = tr.lowCut; cb.onTrackChanged() }
@@ -170,7 +173,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     fun bind(track: TrackState) {
         t = track
         name.text = track.name
-        pan.setValue(track.pan); rev.setValue(track.reverbSend); dly.setValue(track.delaySend); cue.setValue(track.cue)
+        trim.setValue(track.inputGainDb); pan.setValue(track.pan); rev.setValue(track.reverbSend); dly.setValue(track.delaySend); cue.setValue(track.cue)
         hi.setValue(track.eqHigh); mid.setValue(track.eqMid); freq.setValue(track.eqMidFreq); lo.setValue(track.eqLow); comp.setValue(track.comp)
         lowCut.checked = track.lowCut
         fader.setDb(track.volumeDb)
@@ -198,6 +201,8 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     /** While the tape plays, fader and pan follow the automation (unless you're holding them). */
     fun followAutomation(playing: Boolean) {
         val tr = t ?: return
+        // the trim can also be set in the input dialog
+        if (!trim.isDragging && kotlin.math.abs(trim.value - tr.inputGainDb) > 0.01f) trim.setValue(tr.inputGainDb)
         if (!playing || tr.autoMode == 0) return
         if (!tr.autoVol.isEmpty && !fader.isDragging && kotlin.math.abs(fader.db - tr.effVolDb) > 0.05f) fader.setDb(tr.effVolDb)
         if (!tr.autoPan.isEmpty && !pan.isDragging && kotlin.math.abs(pan.value - tr.effPan) > 0.005f) pan.setValue(tr.effPan)
