@@ -70,7 +70,12 @@ object Dialogs {
 
         override fun create(): AlertDialog {
             val d = super.create()
-            d.setOnShowListener { d.listView?.let { styleList(a, it) } }
+            d.setOnShowListener {
+                d.listView?.let { styleList(a, it) }
+                // wide dialogs, so text wraps less and fewer of them need to scroll
+                val dm = a.resources.displayMetrics
+                d.window?.setLayout((dm.widthPixels * (if (dm.widthPixels > dm.heightPixels) 0.7f else 0.96f)).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
             return d
         }
     }
@@ -80,6 +85,7 @@ object Dialogs {
     fun styleList(a: MainActivity, lv: ListView) {
         lv.divider = android.graphics.drawable.ColorDrawable(Pal.withAlpha(Pal.LINE, 0.6f))
         lv.dividerHeight = 1
+        lv.isVerticalScrollBarEnabled = false
         lv.setPadding(0, a.dpi(4f), 0, a.dpi(4f))
         lv.clipToPadding = false
     }
@@ -160,7 +166,9 @@ object Dialogs {
         return g
     }
 
-    private fun MainActivity.scrolled(v: View) = ScrollView(this).apply { addView(v) }
+    private fun MainActivity.scrolled(v: View) = ScrollView(this).apply {
+        isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(v)
+    }
 
     private fun MainActivity.prompt(title: Int, initial: String, onOk: (String) -> Unit) {
         val et = EditText(this).apply {

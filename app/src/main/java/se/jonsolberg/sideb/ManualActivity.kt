@@ -74,6 +74,7 @@ class ManualActivity : Activity() {
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(52f)))
 
         web = WebView(this)
+        web.isVerticalScrollBarEnabled = false; web.isHorizontalScrollBarEnabled = false
         web.setBackgroundColor(Pal.BG)
         web.settings.javaScriptEnabled = false
         web.webViewClient = object : WebViewClient() {

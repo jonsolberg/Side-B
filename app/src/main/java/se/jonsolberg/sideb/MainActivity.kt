@@ -389,6 +389,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
         // --- Scrolling desk ---
         scroll = ScrollView(this)
+        scroll.isVerticalScrollBarEnabled = false
         scroll.isFillViewport = true
         val content = LinearLayout(this)
         content.orientation = LinearLayout.VERTICAL
