@@ -74,6 +74,7 @@
     <string name="t_quantize_note">Finds the hits (drum beats, strums, notes) and moves them onto the grid, stretching the sound in between so nothing is cut. Less than 100 % keeps some of the feel.</string>
     <string name="t_locators">Locators</string>
     <string name="t_set_inout">Set IN and OUT to the selection</string>
+    <string name="delay_sync_tempo">SYNC TO TEMPO</string>
     <string name="bank_switch">Show the other four channel strips</string>
     <string name="mixer_hint">Tap a track name for its menu · double-tap a control to reset it</string>
 

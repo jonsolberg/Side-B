@@ -62,6 +62,7 @@
     <string name="t_quantize_note">Hittar anslagen (trumslag, ackord, toner) och flyttar dem till rutnätet, och sträcker ljudet emellan så att inget klipps bort. Under 100 % behåller lite av känslan.</string>
     <string name="t_locators">Lokatorer</string>
     <string name="t_set_inout">Sätt IN och OUT till markeringen</string>
+    <string name="delay_sync_tempo">SYNKA TILL TEMPOT</string>
     <string name="bank_switch">Visa de andra fyra kanalerna</string>
     <string name="mixer_hint">Tryck på ett spårnamn för dess meny · dubbeltryck för att nollställa</string>
 

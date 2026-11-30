@@ -865,23 +865,39 @@ object Dialogs {
             k(R.string.k_return, Fmt.nLin, 0.8f, f.reverbReturn, Fmt::pct) { f.reverbReturn = it }
         )
         a.header(box, R.string.delay)
+        // TIME is in milliseconds when the delay runs free, and steps through note values when it's synced
         val time = k(R.string.k_time, Fmt.nDelayMs, 350f, f.delayMs, Fmt::ms) { f.delayMs = it }
+        val notes = DelaySync.labels.size - 1
+        val noteKnob = k(R.string.k_time, Pair({ v: Float -> (v - 1f) / (notes - 1) }, { n: Float -> (1 + Math.round(n * (notes - 1))).toFloat() }),
+            3f, f.delaySync.coerceAtLeast(1).toFloat(), { v -> DelaySync.labels[v.toInt().coerceIn(1, notes)] }) {
+            f.delaySync = it.toInt().coerceIn(1, notes)
+        }
+        val timeSlot = android.widget.FrameLayout(a).apply {
+            addView(time); addView(noteKnob)
+        }
         row(
-            time,
+            timeSlot,
             k(R.string.k_feedback, Fmt.nLin, 0.35f, f.delayFeedback, Fmt::pct) { f.delayFeedback = it },
             k(R.string.k_tone, Fmt.nLin, 0.5f, f.delayTone, Fmt::pct) { f.delayTone = it },
             k(R.string.k_return, Fmt.nLin, 0.7f, f.delayReturn, Fmt::pct) { f.delayReturn = it }
         )
         val syncRow = LinearLayout(a)
-        val sync = PillButton(a, "", Pal.ACCENT, 11f)
+        val sync = PillButton(a, a.getString(R.string.delay_sync_tempo), Pal.ACCENT, 11f)
+        var lastNote = f.delaySync.takeIf { it > 0 } ?: 3
         fun refreshSync() {
-            val s = f.delaySync.coerceIn(0, DelaySync.labels.size - 1)
-            sync.text = if (s == 0) a.getString(R.string.delay_free) else a.getString(R.string.delay_sync_label, DelaySync.labels[s])
+            val s = f.delaySync.coerceIn(0, notes)
             sync.checked = s != 0
-            time.alpha = if (s == 0) 1f else 0.4f
-            sync.requestLayout(); sync.invalidate()
+            time.visibility = if (s == 0) View.VISIBLE else View.INVISIBLE
+            noteKnob.visibility = if (s == 0) View.INVISIBLE else View.VISIBLE
+            noteKnob.label = if (s == 0) a.getString(R.string.k_time) else DelaySync.labels[s]
+            if (s != 0) noteKnob.setValue(s.toFloat())
+            sync.invalidate()
         }
-        sync.setOnClickListener { f.delaySync = (f.delaySync + 1) % DelaySync.labels.size; refreshSync(); a.saveSoon() }
+        noteKnob.onTouchState = { if (!it) refreshSync() }
+        sync.setOnClickListener {
+            if (f.delaySync == 0) f.delaySync = lastNote else { lastNote = f.delaySync; f.delaySync = 0 }
+            refreshSync(); a.saveSoon()
+        }
         val pp = PillButton(a, a.getString(R.string.ping_pong), Pal.ACCENT, 11f).apply { checked = f.delayPingPong }
         pp.setOnClickListener { f.delayPingPong = !f.delayPingPong; pp.checked = f.delayPingPong; a.saveSoon() }
         syncRow.addView(sync, LinearLayout.LayoutParams(0, a.dpi(38f), 1f))
