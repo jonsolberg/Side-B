@@ -50,7 +50,85 @@ object Dialogs {
 
     // ---------------- helpers ----------------
 
-    private fun MainActivity.builder() = AlertDialog.Builder(this)
+    private fun MainActivity.builder(): AlertDialog.Builder = StyledBuilder(this)
+
+    /**
+     * Every dialog goes through this: lists get the same rows as the ⋮ menu (with › on items that open
+     * something more, and destructive items in red), and dividers in the desk's colours.
+     */
+    private class StyledBuilder(private val a: MainActivity) : AlertDialog.Builder(a) {
+        override fun setItems(items: Array<out CharSequence>, listener: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder {
+            val labels = items.map { it.toString() }
+            val adapter = object : android.widget.BaseAdapter() {
+                override fun getCount() = labels.size
+                override fun getItem(position: Int) = labels[position]
+                override fun getItemId(position: Int) = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup) = menuRow(a, labels[position])
+            }
+            return setAdapter(adapter, listener)
+        }
+
+        override fun create(): AlertDialog {
+            val d = super.create()
+            d.setOnShowListener { d.listView?.let { styleList(a, it) } }
+            return d
+        }
+    }
+
+    private val dangerWords = intArrayOf(R.string.delete, R.string.clear_track, R.string.auto_clear, R.string.take_delete, R.string.edit_cut)
+
+    fun styleList(a: MainActivity, lv: ListView) {
+        lv.divider = android.graphics.drawable.ColorDrawable(Pal.withAlpha(Pal.LINE, 0.6f))
+        lv.dividerHeight = 1
+        lv.setPadding(0, a.dpi(4f), 0, a.dpi(4f))
+        lv.clipToPadding = false
+    }
+
+    /** One row of a menu: the label, an optional second line, and a › when it opens something more. */
+    fun menuRow(a: MainActivity, label: String, sub: String? = null, color: Int? = null): View {
+        val more = label.endsWith("…")
+        val danger = color == null && dangerWords.any { label.startsWith(a.getString(it).trimEnd('…')) }
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = a.dpi(50f)
+            setPadding(a.dpi(24f), a.dpi(8f), a.dpi(18f), a.dpi(8f))
+            val tv = android.util.TypedValue()
+            a.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            if (tv.resourceId != 0) background = a.getDrawable(tv.resourceId)
+        }
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(a).apply {
+            text = if (more) label.removeSuffix("…") else label
+            textSize = 15f
+            setTextColor(color ?: if (danger) Pal.REC else Pal.TEXT)
+        })
+        if (sub != null) texts.addView(TextView(a).apply { text = sub; textSize = 12f; setTextColor(Pal.DIM) })
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (more) row.addView(TextView(a).apply { text = "›"; textSize = 20f; setTextColor(Pal.DIM); setPadding(a.dpi(8f), 0, 0, a.dpi(2f)) })
+        return row
+    }
+
+    /** A button inside a dialog: outlined, or filled in the accent colour for the main action. */
+    private fun MainActivity.dialogButton(label: String, primary: Boolean = false, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 14f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        isSingleLine = true
+        setTextColor(if (primary) (if (Pal.isDark(Pal.ACCENT)) 0xFFFFFFFF.toInt() else Pal.INK) else Pal.TEXT)
+        val shape = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dpi(8f).toFloat()
+            if (primary) setColor(Pal.ACCENT) else { setColor(Pal.withAlpha(Pal.TEXT, 0.04f)); setStroke(dpi(1f), Pal.LINE) }
+        }
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Pal.withAlpha(Pal.TEXT, 0.2f)), shape, null)
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun MainActivity.buttonParams(weight: Boolean = false) =
+        (if (weight) LinearLayout.LayoutParams(0, dpi(44f), 1f) else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(44f)))
+            .apply { setMargins(dpi(3f), dpi(4f), dpi(3f), dpi(4f)) }
 
     private fun MainActivity.vbox(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -130,24 +208,20 @@ object Dialogs {
         val list = Studio.store.list()
         val current = a.project?.id
         val lv = ListView(a)
-        val adapter = object : ArrayAdapter<ProjectInfo>(a, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
+        val adapter = object : android.widget.BaseAdapter() {
+            override fun getCount() = list.size
+            override fun getItem(position: Int) = list[position]
+            override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val v = super.getView(position, convertView, parent)
-                val info = getItem(position)!!
-                val t1 = v.findViewById<TextView>(android.R.id.text1)
-                val t2 = v.findViewById<TextView>(android.R.id.text2)
-                t1.text = if (info.id == current) "● ${info.name}" else info.name
-                t1.setTextColor(if (info.id == current) Pal.ACCENT else Pal.TEXT)
+                val info = list[position]
                 val secs = info.lengthFrames / AudioEngine.SR
-                t2.text = a.getString(
-                    R.string.project_sub,
-                    DateUtils.getRelativeTimeSpanString(info.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
-                    secs / 60, secs % 60
-                )
-                return v
+                val sub = a.getString(R.string.project_sub,
+                    DateUtils.getRelativeTimeSpanString(info.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS), secs / 60, secs % 60)
+                return a.menuRowProject(if (info.id == current) "● ${info.name}" else info.name, sub, info.id == current)
             }
         }
         lv.adapter = adapter
+        styleList(a, lv)
         val dlg = a.builder().setTitle(R.string.title_projects).setView(lv)
             .setPositiveButton(R.string.new_project) { _, _ -> newProject(a) }
             .setNeutralButton(R.string.import_backup) { _, _ -> pickBackup(a) }
@@ -167,6 +241,9 @@ object Dialogs {
         }
         dlg.show()
     }
+
+    private fun MainActivity.menuRowProject(name: String, sub: String, current: Boolean) =
+        menuRow(this, name, sub, if (current) Pal.ACCENT else Pal.TEXT)
 
     private fun projectMenu(a: MainActivity, info: ProjectInfo) {
         val items = arrayOf(
@@ -238,9 +315,7 @@ object Dialogs {
         val t = p.tracks[track]
         data class Item(val label: String, val run: () -> Unit)
         val items = listOf(
-            Item(a.getString(if (t.armed) R.string.disarm_track else R.string.arm_track)) { a.onArmToggle(track) },
             Item(a.getString(R.string.rename)) { a.prompt(R.string.rename, t.name) { t.name = it; a.refreshAll(); a.saveSoon() } },
-            Item(a.getString(R.string.track_input)) { inputPick(a, track) },
             Item(a.getString(R.string.takes_item, t.take + 1, t.takeCount)) { takes(a, track) },
             Item(a.getString(R.string.edit_range)) { editRange(a, track) },
             Item(a.getString(R.string.import_audio)) {
@@ -282,8 +357,7 @@ object Dialogs {
         }
         a.note(box, a.getString(R.string.takes_note))
         val row = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        fun btn(label: Int, run: () -> Unit) = row.addView(PillButton(a, a.getString(label), Pal.TEXT, 12f).apply { setOnClickListener { run() } },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(40f)))
+        fun btn(label: Int, run: () -> Unit) = row.addView(a.dialogButton(a.getString(label)) { run() }, a.buttonParams())
         var dlg: AlertDialog? = null
         btn(R.string.take_new_empty) { dlg?.dismiss(); job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.newTake(track, false) }) { a.refreshAll(); a.saveNow() } }
         btn(R.string.take_new_copy) { dlg?.dismiss(); job(a, R.string.title_takes, { a.engine.clearHistoryNow(); p.newTake(track, true) }) { a.refreshAll(); a.saveNow() } }
@@ -439,9 +513,9 @@ object Dialogs {
         box.addView(txt); box.addView(sub); box.addView(sb)
         val row = LinearLayout(a)
         val semi = 1.0594631f
-        row.addView(PillButton(a, a.getString(R.string.semitone_down), Pal.TEXT, 12f).apply { setOnClickListener { set(p.speed / semi) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
-        row.addView(PillButton(a, a.getString(R.string.reset), Pal.TEXT, 12f).apply { setOnClickListener { set(1f) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
-        row.addView(PillButton(a, a.getString(R.string.semitone_up), Pal.TEXT, 12f).apply { setOnClickListener { set(p.speed * semi) } }, LinearLayout.LayoutParams(0, a.dpi(42f), 1f))
+        row.addView(a.dialogButton(a.getString(R.string.semitone_down)) { set(p.speed / semi) }, a.buttonParams(true))
+        row.addView(a.dialogButton(a.getString(R.string.reset)) { set(1f) }, a.buttonParams(true))
+        row.addView(a.dialogButton(a.getString(R.string.semitone_up)) { set(p.speed * semi) }, a.buttonParams(true))
         box.addView(row)
         a.note(box, a.getString(R.string.speed_note))
         show()
@@ -581,8 +655,9 @@ object Dialogs {
         row.addView(TextView(a).apply { text = a.getString(R.string.beats_per_bar); setPadding(a.dpi(6f), 0, 0, 0) })
         box.addView(row)
         val taps = ArrayList<Long>()
-        val tap = PillButton(a, a.getString(R.string.tap_tempo), Pal.ACCENT, 13f)
-        tap.setOnClickListener {
+        lateinit var tapRun: () -> Unit
+        val tap = a.dialogButton(a.getString(R.string.tap_tempo), true) { tapRun() }
+        tapRun = {
             val now = SystemClock.uptimeMillis()
             if (taps.isNotEmpty() && now - taps.last() > 2000) taps.clear()
             taps.add(now)
@@ -722,8 +797,7 @@ object Dialogs {
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
         box.addView(auto); box.addView(latText); box.addView(seek)
-        val measure = PillButton(a, a.getString(R.string.latency_measure), Pal.ACCENT, 12f)
-        measure.setOnClickListener {
+        val measure = a.dialogButton(a.getString(R.string.latency_measure)) {
             calibDialog = a.builder().setTitle(R.string.latency_measure)
                 .setMessage(R.string.latency_measure_msg)
                 .setNegativeButton(android.R.string.cancel) { _, _ -> e.cancelCalibration() }
@@ -731,7 +805,7 @@ object Dialogs {
                 .show()
             e.calibrate()
         }
-        box.addView(measure, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        box.addView(measure, a.buttonParams())
         a.note(box, a.getString(R.string.latency_note))
         refreshLat()
 
@@ -748,9 +822,7 @@ object Dialogs {
         val e = a.engine
         val names = Studio.midi.deviceNames
         a.note(box, if (names.isEmpty()) a.getString(R.string.midi_none) else a.getString(R.string.midi_devices, names.joinToString(", ")))
-        box.addView(PillButton(a, a.getString(R.string.pedal_assign), Pal.ACCENT, 12f).apply {
-            setOnClickListener { close(); pedals(a) }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        box.addView(a.dialogButton(a.getString(R.string.pedal_assign)) { close(); pedals(a) }, a.buttonParams())
         box.addView(CheckBox(a).apply {
             text = a.getString(R.string.midi_follow); isChecked = a.prefs.getBoolean("midiFollow", true)
             setOnCheckedChangeListener { _, c -> a.prefs.edit().putBoolean("midiFollow", c).apply() }
@@ -768,10 +840,8 @@ object Dialogs {
         a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.one_bar), a.getString(R.string.two_bars)), p.countInBars) {
             p.countInBars = it; a.saveSoon()
         }
+        // when the metronome plays is set with the CLICK button on the desk
         a.header(box, R.string.metronome)
-        a.radios(box, listOf(a.getString(R.string.off), a.getString(R.string.click_when_rec), a.getString(R.string.click_always)), p.clickMode) {
-            p.clickMode = it; a.saveSoon(); a.refreshAll()
-        }
         val vol = SeekBar(a).apply { max = 100; progress = (p.clickLevel * 100).roundToInt() }
         vol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { p.clickLevel = v / 100f; a.saveSoon() }
@@ -836,15 +906,9 @@ object Dialogs {
     fun about(a: MainActivity) {
         val box = a.vbox()
         a.note(box, a.getString(R.string.about_text, BuildConfig.VERSION_NAME))
-        val kofi = PillButton(a, a.getString(R.string.support_me), Pal.ACCENT, 13f).apply { checked = true }
-        kofi.setOnClickListener { open(a, "https://ko-fi.com/jonsolberg") }
-        val manual = PillButton(a, a.getString(R.string.manual_button), Pal.TEXT, 12f)
-        manual.setOnClickListener { a.openManual() }
-        val gh = PillButton(a, a.getString(R.string.github), Pal.TEXT, 12f)
-        gh.setOnClickListener { open(a, "https://github.com/jonsolberg/Side-B") }
-        box.addView(kofi, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(46f)))
-        box.addView(manual, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
-        box.addView(gh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(42f)))
+        box.addView(a.dialogButton(a.getString(R.string.support_me), true) { open(a, "https://ko-fi.com/jonsolberg") }, a.buttonParams())
+        box.addView(a.dialogButton(a.getString(R.string.manual_button)) { a.openManual() }, a.buttonParams())
+        box.addView(a.dialogButton(a.getString(R.string.github)) { open(a, "https://github.com/jonsolberg/Side-B") }, a.buttonParams())
         a.note(box, a.getString(R.string.license_text))
         a.builder().setTitle(R.string.app_name).setView(a.scrolled(box))
             .setPositiveButton(R.string.close, null).show()

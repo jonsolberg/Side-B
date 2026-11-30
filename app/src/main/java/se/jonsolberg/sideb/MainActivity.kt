@@ -32,7 +32,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -601,34 +601,34 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         eqTab.checked = eq
     }
 
+    /**
+     * The ⋮ menu, drawn like the dialogs. Only what isn't reachable elsewhere: projects open from the
+     * project name, bounce from a track's menu, markers from their flags, the manual from About, and
+     * tempo, tuner, input and FX from their buttons.
+     */
     private fun showMenu(anchor: View) {
-        val m = PopupMenu(this, anchor)
-        // Only what isn't reachable elsewhere: projects open from the project name, bounce from a
-        // track's menu, markers from their flags, tempo/tuner/input/FX from their buttons.
-        val groups = listOf(
-            listOf(R.string.menu_zoom_fit),
-            listOf(R.string.menu_settings, R.string.menu_manual, R.string.menu_about),
+        val items = listOf(
+            R.string.menu_zoom_fit to { timeline.zoomToFit() },
+            R.string.menu_settings to { Dialogs.settings(this) },
+            R.string.menu_about to { Dialogs.about(this) },
         )
-        var order = 0
-        groups.forEachIndexed { g, list -> list.forEach { r -> m.menu.add(g, r, order++, r) } }
-        if (android.os.Build.VERSION.SDK_INT >= 28) m.menu.setGroupDividerEnabled(true)
-        m.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.string.menu_projects -> Dialogs.projects(this)
-                R.string.menu_new_project -> Dialogs.newProject(this)
-                R.string.menu_effects -> Dialogs.effects(this)
-                R.string.menu_bounce -> Dialogs.bounce(this, null)
-                R.string.menu_tempo -> Dialogs.tempo(this)
-                R.string.menu_tuner -> Dialogs.tuner(this)
-                R.string.menu_markers -> Dialogs.markers(this)
-                R.string.menu_settings -> Dialogs.settings(this)
-                R.string.menu_zoom_fit -> timeline.zoomToFit()
-                R.string.menu_manual -> openManual()
-                R.string.menu_about -> Dialogs.about(this)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dpi(6f), 0, dpi(6f))
+            background = GradientDrawable().apply {
+                setColor(if (Pal.dark) 0xFF1B2029.toInt() else 0xFFFFFFFF.toInt())
+                cornerRadius = dp(12f)
+                setStroke(dpi(1f), Pal.withAlpha(Pal.LINE, 0.8f))
             }
-            true
         }
-        m.show()
+        val pop = PopupWindow(box, dpi(230f), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        pop.elevation = dp(10f)
+        items.forEachIndexed { i, (label, run) ->
+            if (i == 1) box.addView(View(this).apply { setBackgroundColor(Pal.withAlpha(Pal.LINE, 0.6f)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { setMargins(0, dpi(4f), 0, dpi(4f)) })
+            box.addView(Dialogs.menuRow(this, getString(label)).apply { setOnClickListener { pop.dismiss(); run() } })
+        }
+        pop.showAsDropDown(anchor, 0, -anchor.height / 2, Gravity.END)
     }
 
     fun refreshAll() {
