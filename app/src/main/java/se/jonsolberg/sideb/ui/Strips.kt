@@ -68,7 +68,7 @@ class ChannelStrip(ctx: Context, val index: Int, private val cb: StripCallbacks)
     private val color = Pal.TRACK[index]
     val name = TextView(ctx)
     val input = PillButton(ctx, "IN 1", Pal.BLUE, 10f)
-    // Input trim, like the gain knob at the top of a desk channel: −24 … +24 dB, double-tap for 0
+    // Input gain, like the gain knob at the top of a desk channel: −24 … +24 dB, double-tap for 0
     private val trim = knob(ctx, ctx.getString(R.string.k_trim), Fmt.nTrim, 0f, Fmt::db, true, color) { v -> t?.inputGainDb = v; cb.onTrackChanged() }
     private val pan = knob(ctx, ctx.getString(R.string.k_pan), Fmt.nPan, 0f, Fmt::pan, true, color) { v -> t?.pan = v; cb.onTrackChanged() }
     private val rev = knob(ctx, ctx.getString(R.string.k_reverb), Fmt.nLin, 0f, Fmt::pct, false, color) { v -> t?.reverbSend = v; cb.onTrackChanged() }
