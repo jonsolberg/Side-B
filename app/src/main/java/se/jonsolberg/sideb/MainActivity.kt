@@ -597,11 +597,11 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
 
     private fun showMenu(anchor: View) {
         val m = PopupMenu(this, anchor)
-        // Grouped: the project, the song, tools, and the app itself
+        // Only what has no button of its own (tempo, tuner, reverb & delay and the input are on the desk;
+        // a new project is in the project list). Grouped: the project, the tape, the app.
         val groups = listOf(
-            listOf(R.string.menu_projects, R.string.menu_new_project, R.string.menu_bounce),
-            listOf(R.string.menu_markers, R.string.menu_tempo, R.string.menu_zoom_fit),
-            listOf(R.string.menu_effects, R.string.menu_tuner),
+            listOf(R.string.menu_projects, R.string.menu_bounce),
+            listOf(R.string.menu_markers, R.string.menu_zoom_fit),
             listOf(R.string.menu_settings, R.string.menu_manual, R.string.menu_about),
         )
         var order = 0
