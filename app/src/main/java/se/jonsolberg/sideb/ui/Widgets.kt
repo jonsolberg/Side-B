@@ -210,6 +210,7 @@ class KnobView(
         paint.style = Paint.Style.FILL
         paint.color = Pal.withAlpha(0xFF000000.toInt(), if (Pal.dark) 0.45f else 0.22f)
         c.drawCircle(cx, cy + dp(1.5f), kr + dp(0.5f), paint)
+        paint.color = 0xFF000000.toInt()
         paint.shader = skirtShader
         c.drawCircle(cx, cy, kr, paint)
         paint.shader = null
@@ -227,6 +228,7 @@ class KnobView(
             paint.style = Paint.Style.FILL
         }
         val capR = kr * (if (big) 0.74f else 0.78f)
+        paint.color = 0xFF000000.toInt()
         paint.shader = capShader
         c.drawCircle(cx, cy, capR, paint)
         paint.shader = null
@@ -394,6 +396,7 @@ class FaderView(ctx: Context, var color: Int, private val onChange: (Float) -> U
         }
         c.save()
         c.translate(0f, y)
+        p.color = 0xFF000000.toInt()
         p.shader = capShader
         rect.set(cx - hw, -hh, cx + hw, hh)
         c.drawRoundRect(rect, dp(3f), dp(3f), p)
@@ -543,6 +546,7 @@ class KeyPainter(private val view: View) {
             key = k
             shader = LinearGradient(0f, box.top, 0f, box.bottom, hi, lo, Shader.TileMode.CLAMP)
         }
+        p.color = 0xFF000000.toInt() // opaque: a shader is drawn with the paint's alpha
         p.shader = shader
         c.drawRoundRect(box, radius, radius, p)
         p.shader = null
