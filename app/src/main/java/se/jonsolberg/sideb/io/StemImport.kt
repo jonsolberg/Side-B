@@ -133,8 +133,8 @@ object StemImport {
                     val lbl = label(part.fileName)
                     t.name = lbl
                     t.pan = when (lbl.lowercase()) {
-                        "guitar left" -> -0.7f
-                        "guitar right" -> 0.7f
+                        "guitar l", "guitar left" -> -0.7f
+                        "guitar r", "guitar right" -> 0.7f
                         else -> 0f
                     }
                     t.mute = lbl.equals("Mix", true) && parts.size > 1
