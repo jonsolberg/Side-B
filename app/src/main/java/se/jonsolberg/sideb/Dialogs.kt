@@ -6,6 +6,7 @@
 package se.jonsolberg.sideb
 
 import android.app.AlertDialog
+import se.jonsolberg.sideb.io.StemImport
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -230,7 +231,7 @@ object Dialogs {
         styleList(a, lv)
         val dlg = a.builder().setTitle(R.string.title_projects).setView(lv)
             .setPositiveButton(R.string.new_project) { _, _ -> newProject(a) }
-            .setNeutralButton(R.string.import_backup) { _, _ -> pickBackup(a) }
+            .setNeutralButton(R.string.import_backup) { _, _ -> importMenu(a) }
             .setNegativeButton(R.string.close, null)
             .create()
         lv.setOnItemClickListener { _, _, pos, _ ->
@@ -288,6 +289,33 @@ object Dialogs {
     fun newProject(a: MainActivity) {
         a.prompt(R.string.new_project, a.newProjectName()) { name ->
             a.openProject(Studio.store.create(name))
+        }
+    }
+
+    private fun importMenu(a: MainActivity) {
+        val items = arrayOf(a.getString(R.string.import_stamma_folder), a.getString(R.string.import_stamma_files),
+            a.getString(R.string.import_backup_file))
+        a.builder().setTitle(R.string.import_backup).setItems(items) { _, which ->
+            when (which) {
+                0 -> start(a, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.REQ_IMPORT_STEMS_TREE)
+                1 -> start(a, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/zip", "application/x-zip-compressed"))
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), MainActivity.REQ_IMPORT_STEMS_FILES)
+                2 -> pickBackup(a)
+            }
+        }.show()
+    }
+
+    /** Songs recorded with Stämma: a folder (song or album), or picked files / a zip. */
+    fun doImportStems(a: MainActivity, tree: Uri?, files: List<Uri>) {
+        val ids = ArrayList<String>()
+        job(a, R.string.importing, { prog ->
+            val songs = if (tree != null) StemImport.fromTree(a, tree) else StemImport.fromFiles(a, files)
+            if (songs.isEmpty()) throw java.io.IOException(a.getString(R.string.msg_no_stamma_audio))
+            ids += StemImport.import(a, Studio.store, songs, prog)
+        }) {
+            ids.firstOrNull()?.let { a.openProject(Studio.store.open(it)) }
+            if (ids.size > 1) a.toast(a.getString(R.string.msg_stamma_songs, ids.size))
         }
     }
 

@@ -287,4 +287,9 @@
     <string name="cue_split">Huvudmix på utgång 1–2, lyssningsmix på 3–4 (USB-ljudkort med 4 utgångar)</string>
     <string name="cue_note">CUE-ratten på varje kanal (MIX-sidan) ställer hur starkt spåret hörs i lyssningsmixen, jämfört med huvudmixen. Exporter använder alltid huvudmixen.</string>
     <string name="msg_cue_split_failed">Ingen USB-enhet med fyra utgångar hittades – du hör huvudmixen.</string>
+    <string name="import_stamma_folder">Stämma-låt eller album (mapp)…</string>
+    <string name="import_stamma_files">Stämma-filer eller zip…</string>
+    <string name="import_backup_file">Side B-säkerhetskopia…</string>
+    <string name="msg_no_stamma_audio">Hittade inga ljudfiler</string>
+    <string name="msg_stamma_songs">%1$d låtar öppnade – du hittar dem under Projekt</string>
 </resources>

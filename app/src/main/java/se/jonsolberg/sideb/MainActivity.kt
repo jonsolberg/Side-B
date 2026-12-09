@@ -20,6 +20,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -64,6 +65,8 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         const val REQ_SAVE_BACKUP = 12
         const val REQ_IMPORT_AUDIO = 13
         const val REQ_IMPORT_BACKUP = 14
+        const val REQ_IMPORT_STEMS_TREE = 15
+        const val REQ_IMPORT_STEMS_FILES = 16
         const val PREFS = "sideb"
     }
 
@@ -243,8 +246,16 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data?.data == null) return
-        val uri = data.data!!
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == REQ_IMPORT_STEMS_FILES) {
+            val uris = ArrayList<Uri>()
+            data.clipData?.let { c -> for (i in 0 until c.itemCount) uris += c.getItemAt(i).uri }
+            if (uris.isEmpty()) data.data?.let { uris += it }
+            if (uris.isNotEmpty()) Dialogs.doImportStems(this, null, uris)
+            return
+        }
+        val uri = data.data ?: return
+        if (requestCode == REQ_IMPORT_STEMS_TREE) { Dialogs.doImportStems(this, uri, emptyList()); return }
         when (requestCode) {
             REQ_SAVE_MIX -> Dialogs.doSaveMix(this, uri)
             REQ_SAVE_STEMS -> Dialogs.doSaveStems(this, uri)

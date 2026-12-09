@@ -332,4 +332,9 @@
     <string name="cue_split">Main mix on outputs 1–2, cue mix on 3–4 (USB interface with 4 outputs)</string>
     <string name="cue_note">The CUE knob on each strip (MIX page) sets how loud that track is in the cue mix, compared with the main mix. Exports always use the main mix.</string>
     <string name="msg_cue_split_failed">No USB device with four outputs found – you hear the main mix.</string>
+    <string name="import_stamma_folder">Stämma song or album (folder)…</string>
+    <string name="import_stamma_files">Stämma files or zip…</string>
+    <string name="import_backup_file">Side B backup…</string>
+    <string name="msg_no_stamma_audio">No audio files found</string>
+    <string name="msg_stamma_songs">%1$d songs opened – find them under Projects</string>
 </resources>

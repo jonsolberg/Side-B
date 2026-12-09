@@ -132,7 +132,7 @@ class ProjectStore(private val ctx: Context) {
                     if (name == "project.json") {
                         json = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
                     } else {
-                        val m = Regex("track([1-4])\\.wav").matchEntire(name)
+                        val m = Regex("track([1-8])\\.wav").matchEntire(name)
                         if (m != null) {
                             val idx = m.groupValues[1].toInt() - 1
                             lengths[idx] = readWavToRaw(zip, File(dir, "track${idx + 1}.f32"))
