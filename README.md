@@ -20,6 +20,7 @@ No accounts, no network, no ads.
 - **Edit on the tape:** select, move, copy, cut and paste sound; stretch it to a length and quantize it to the grid
 - **Bounce** tracks, **import** audio files, 25-step undo
 - **Foot switch and MIDI** control, MIDI clock out
+- **Tactus:** tempo, time signature and play/stop go to [Tactus](https://github.com/jonsolberg/tactus) on a Garmin watch – feel the click on your wrist
 - **Export** the mix or separate tracks as WAV or M4A; projects with backups
 - Dark and light theme, English and Swedish, and a full manual in the app
 
