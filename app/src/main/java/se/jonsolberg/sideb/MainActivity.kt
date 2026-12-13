@@ -605,6 +605,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
     }
 
     fun refreshSpeed() {
+        Studio.tellTactus()
         val p = project ?: return
         if (!speedKnob.isDragging && abs(speedKnob.value - p.speed) > 0.0001f) speedKnob.setValue(p.speed)
         speedKnob.label = if (abs(p.speed - 1f) < 0.0001f) getString(R.string.speed_normal) else speedLabel(p.speed)
@@ -728,6 +729,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         keyPlay.lit = engine.playing
         keyRec.lit = engine.recording
         timeline.invalidate()
+        Studio.tellTactus()
     }
 
     fun formatBpm(b: Float) = if (abs(b - Math.round(b)) < 0.05f) Math.round(b).toString() else String.format("%.1f", b)
@@ -848,6 +850,7 @@ class MainActivity : Activity(), AudioEngine.Listener, StripCallbacks, TimelineV
         keyRec.lit = engine.recording
         strips.forEach { it.refreshButtons() }
         refreshUndo()
+        Studio.tellTactus()
     }
 
     override fun onDevices() { refreshInputs() }

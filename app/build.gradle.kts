@@ -17,8 +17,8 @@ android {
         applicationId = "se.jonsolberg.sideb"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "3.4"
+        versionCode = 22
+        versionName = "3.5"
     }
 
     signingConfigs {
@@ -53,6 +53,11 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+dependencies {
+    // Tempo and play/stop to Tactus on a Garmin watch, through Garmin Connect
+    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
 }
 
 kotlin {

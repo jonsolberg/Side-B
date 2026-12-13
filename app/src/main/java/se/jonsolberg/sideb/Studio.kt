@@ -42,6 +42,13 @@ object Studio {
         clipFile = File(app.cacheDir, "clipboard.f32")
         midi.listener = { key -> onPedal(app, key) }
         midi.start()
+        TactusLink.init(app)
+    }
+
+    /** Tempo, time signature and play/stop to Tactus on a Garmin watch (if there is one). */
+    fun tellTactus() {
+        val p = project ?: return
+        TactusLink.send(p.bpm * p.speed, "${p.beatsPerBar}/${p.beatUnit}", engine.playing)
     }
 
     /** Routes a foot-switch / MIDI event: to learning or the screen if it's open, otherwise straight to the transport. */
