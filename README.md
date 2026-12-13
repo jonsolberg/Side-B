@@ -59,3 +59,8 @@ License, or (at your option) any later version.
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
 even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 [GNU General Public License](LICENSE) for more details.
+
+Additional permission under GNU GPL version 3 section 7: if you modify this program, or any covered
+work, by linking or combining it with the Garmin Connect IQ Mobile SDK (or a modified version of that
+library), containing parts covered by the terms of the Connect IQ SDK license, the licensors of this
+program grant you additional permission to convey the resulting work.
